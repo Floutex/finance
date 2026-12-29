@@ -26,6 +26,9 @@ import { DatePicker } from "@/components/v2/primitives/date-picker"
 import { CategoryCombobox } from "@/components/v2/transactions/category-combobox"
 import { useParticipants } from "@/hooks/use-participants"
 import { useCategories } from "@/hooks/use-categories"
+import { useEvents } from "@/hooks/use-events"
+import { ActiveEventChip } from "@/components/v2/transactions/active-event-chip"
+import { activeNamesOf, findActiveEvent } from "@/lib/v2/events"
 import { getSupabaseClient } from "@/lib/supabase"
 import { shrinkImage } from "@/lib/image"
 import { uploadReceipt } from "@/lib/storage"
@@ -82,6 +85,9 @@ export function ReceiptAnalyzeSheet({
   const [analyzing, setAnalyzing] = React.useState(false)
   const [savePending, setSavePending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [skipEvent, setSkipEvent] = React.useState(false)
+  const { events } = useEvents(open)
+  const activeEvent = skipEvent ? null : findActiveEvent(events, currentUser)
   const [extracted, setExtracted] = React.useState<ExtractedTransaction[]>([])
 
   const reset = React.useCallback(() => {
@@ -94,7 +100,10 @@ export function ReceiptAnalyzeSheet({
   }, [])
 
   React.useEffect(() => {
-    if (!open) reset()
+    if (!open) {
+      reset()
+      setSkipEvent(false)
+    }
   }, [open, reset])
 
   // Paste support while the sheet is open.
@@ -191,10 +200,13 @@ export function ReceiptAnalyzeSheet({
       const payloads: TablesInsert<"shared_transactions">[] = extracted.map((t) => ({
         description: t.description.trim(),
         category: t.category.trim() || null,
+        event: activeEvent?.name ?? null,
         paid_by: t.paid_by.trim(),
         date: t.date,
         amount: t.amount,
-        participants: t.participants,
+        participants: activeEvent
+          ? activeNamesOf(activeEvent, participants)
+          : t.participants,
         last_edited_by: currentUser,
         last_edited_at: nowIso,
       }))
@@ -286,6 +298,12 @@ export function ReceiptAnalyzeSheet({
                       ? "1 transação extraída"
                       : `${extracted.length} transações extraídas`}
                   </p>
+                  {activeEvent && (
+                    <ActiveEventChip
+                      name={activeEvent.name}
+                      onRemove={() => setSkipEvent(true)}
+                    />
+                  )}
                   <Separator />
                   <ul className="flex flex-col gap-4">
                     {extracted.map((t, i) => (

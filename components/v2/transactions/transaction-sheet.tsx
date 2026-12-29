@@ -109,6 +109,7 @@ export function TransactionSheet({
             payerOptions={payerOptions}
             canEditPayer={canEditPayer}
             allowCreateCategory={allowCreateCategory}
+            fillFromEvent={!isEdit}
             onCancel={() => onOpenChange(false)}
             onSubmit={async (values) => {
               await onSubmit(values)

@@ -29,17 +29,31 @@ import {
 } from "@/components/v2/primitives/alert-dialog"
 import { buttonVariants } from "@/components/v2/primitives/button"
 import { cn } from "@/components/v2/primitives/utils"
+import { EventRowMenu } from "@/components/v2/admin/event-row-menu"
+import { EventSummaryDialog } from "@/components/v2/admin/event-summary-dialog"
+import { ParticipantPicker } from "@/components/v2/finance/participant-picker"
+import { ParticipantStack } from "@/components/v2/finance/participant-stack"
+import { useParticipants } from "@/hooks/use-participants"
 import { reloadTransactions } from "@/lib/transactions-cache"
 import { upsertCategory, upsertEvent } from "@/lib/supabase"
 
-type Item = { id: string | null; name: string; inTable: boolean; usage: number }
+type Item = {
+  id: string | null
+  name: string
+  inTable: boolean
+  usage: number
+  participants: string[]
+  active: boolean
+  closed: boolean
+}
 
 type Action = { kind: "rename" | "merge"; from: string; to: string }
 
 const KINDS = {
   category: {
     endpoint: "/api/admin/categories",
-    create: upsertCategory,
+    create: (name: string) => upsertCategory(name),
+    hasParticipants: false,
     title: "Categorias",
     newLabel: "Nova categoria",
     createLabel: "Criar categoria",
@@ -63,6 +77,7 @@ const KINDS = {
   event: {
     endpoint: "/api/admin/events",
     create: upsertEvent,
+    hasParticipants: true,
     title: "Eventos",
     newLabel: "Novo evento",
     createLabel: "Criar evento",
@@ -85,6 +100,16 @@ const KINDS = {
   },
 }
 
+const PEOPLE_HINT =
+  "Já vêm selecionados ao escolher este evento em uma transação nova."
+
+const STATE_TOASTS = {
+  activate: "Evento ativo: as transações novas dos participantes já vêm com ele.",
+  deactivate: "Evento desativado.",
+  close: "Evento encerrado.",
+  reopen: "Evento reaberto.",
+}
+
 type Props = { actor: string; kind: keyof typeof KINDS }
 
 export function LabelManager({ actor, kind }: Props) {
@@ -99,6 +124,12 @@ export function LabelManager({ actor, kind }: Props) {
   const [addOpen, setAddOpen] = React.useState(false)
   const [addName, setAddName] = React.useState("")
   const [addPending, setAddPending] = React.useState(false)
+  const [addParticipants, setAddParticipants] = React.useState<string[]>([])
+  const [people, setPeople] = React.useState<{ name: string; selected: string[] } | null>(null)
+  const [peoplePending, setPeoplePending] = React.useState(false)
+  const [summaryName, setSummaryName] = React.useState<string | null>(null)
+  const [statePending, setStatePending] = React.useState(false)
+  const { all: allParticipants, active: activeParticipants } = useParticipants()
 
   const load = React.useCallback(async () => {
     setLoading(true)
@@ -118,23 +149,39 @@ export function LabelManager({ actor, kind }: Props) {
     load()
   }, [load])
 
-  const filtered = items.filter((c) =>
-    c.name.toLowerCase().includes(filter.toLowerCase())
-  )
+  // Encerrados vão para o fim; o resto segue a ordem alfabética da API.
+  const filtered = items
+    .filter((c) => c.name.toLowerCase().includes(filter.toLowerCase()))
+    .sort((a, b) => Number(a.closed) - Number(b.closed))
+  const summaryItem = items.find((c) => c.name === summaryName)
 
-  const callApi = async (
-    action: "rename" | "merge" | "delete",
-    from: string,
+  const callApi = async (body: {
+    action: string
+    from: string
     to?: string
-  ) => {
+    participants?: string[]
+  }) => {
     const res = await fetch(copy.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, from, to, actor }),
+      body: JSON.stringify({ ...body, actor }),
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error ?? "Falha")
     return json
+  }
+
+  const changeState = async (name: string, next: keyof typeof STATE_TOASTS) => {
+    setStatePending(true)
+    try {
+      await callApi({ action: next, from: name })
+      toast.success(STATE_TOASTS[next])
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao atualizar.")
+    } finally {
+      setStatePending(false)
+    }
   }
 
   const handleConfirmAction = async () => {
@@ -143,7 +190,7 @@ export function LabelManager({ actor, kind }: Props) {
     if (!to || to === action.from) return
     setActionPending(true)
     try {
-      await callApi(action.kind, action.from, to)
+      await callApi({ action: action.kind, from: action.from, to })
       toast.success(
         action.kind === "rename" ? copy.renamed : copy.merged
       )
@@ -161,7 +208,7 @@ export function LabelManager({ actor, kind }: Props) {
     if (!deleteTarget) return
     setDeletePending(true)
     try {
-      await callApi("delete", deleteTarget.name)
+      await callApi({ action: "delete", from: deleteTarget.name })
       toast.success(copy.deleted)
       await load()
       setDeleteTarget(null)
@@ -170,6 +217,31 @@ export function LabelManager({ actor, kind }: Props) {
     } finally {
       setDeletePending(false)
     }
+  }
+
+  const handleSavePeople = async () => {
+    if (!people) return
+    setPeoplePending(true)
+    try {
+      await callApi({
+        action: "participants",
+        from: people.name,
+        participants: people.selected,
+      })
+      toast.success("Participantes atualizados.")
+      await load()
+      setPeople(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao salvar.")
+    } finally {
+      setPeoplePending(false)
+    }
+  }
+
+  const closeAdd = () => {
+    setAddOpen(false)
+    setAddName("")
+    setAddParticipants([])
   }
 
   const handleAdd = async () => {
@@ -181,12 +253,11 @@ export function LabelManager({ actor, kind }: Props) {
     }
     setAddPending(true)
     try {
-      const { error } = await copy.create(name)
+      const { error } = await copy.create(name, addParticipants)
       if (error) throw new Error(error.message)
       toast.success(copy.created)
       await load()
-      setAddOpen(false)
-      setAddName("")
+      closeAdd()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao criar.")
     } finally {
@@ -241,59 +312,97 @@ export function LabelManager({ actor, kind }: Props) {
             {filtered.map((cat) => (
               <li key={cat.name} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{cat.name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{cat.name}</span>
+                    {cat.active && <Badge className="px-1.5 py-0 text-[10px]">Ativo</Badge>}
+                    {cat.closed && (
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                        Encerrado
+                      </Badge>
+                    )}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {cat.usage} {cat.usage === 1 ? "transação" : "transações"}
                     {!cat.inTable && (
                       <Badge
                         variant="outline"
-                        className="ml-2 text-[10px] uppercase tracking-wider"
+                        className="text-[10px] uppercase tracking-wider"
                         title={copy.orphanHint}
                       >
                         {copy.orphan}
                       </Badge>
                     )}
-                  </p>
+                    {cat.participants.length > 0 && (
+                      <ParticipantStack
+                        names={cat.participants}
+                        participants={allParticipants}
+                        max={5}
+                        size="xs"
+                      />
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Renomear"
-                    onClick={() =>
-                      setAction({ kind: "rename", from: cat.name, to: cat.name })
-                    }
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Mesclar"
-                    onClick={() => setAction({ kind: "merge", from: cat.name, to: "" })}
-                  >
-                    <GitMerge className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={cn(
-                      "size-8 text-muted-foreground hover:text-destructive",
-                      cat.usage > 0 && "opacity-40"
-                    )}
-                    aria-label="Excluir"
-                    title={
-                      cat.usage > 0
-                        ? "Em uso: renomeie ou mescle antes de excluir."
-                        : undefined
-                    }
-                    disabled={cat.usage > 0}
-                    onClick={() => setDeleteTarget(cat)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                  {copy.hasParticipants ? (
+                    <EventRowMenu
+                      active={cat.active}
+                      closed={cat.closed}
+                      canDelete={cat.usage === 0}
+                      onToggleActive={() =>
+                        changeState(cat.name, cat.active ? "deactivate" : "activate")
+                      }
+                      onParticipants={() =>
+                        setPeople({ name: cat.name, selected: cat.participants })
+                      }
+                      onSummary={() => setSummaryName(cat.name)}
+                      onRename={() =>
+                        setAction({ kind: "rename", from: cat.name, to: cat.name })
+                      }
+                      onMerge={() => setAction({ kind: "merge", from: cat.name, to: "" })}
+                      onDelete={() => setDeleteTarget(cat)}
+                    />
+                  ) : (
+                    <>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label="Renomear"
+                        onClick={() =>
+                          setAction({ kind: "rename", from: cat.name, to: cat.name })
+                        }
+                      >
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label="Mesclar"
+                        onClick={() => setAction({ kind: "merge", from: cat.name, to: "" })}
+                      >
+                        <GitMerge className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className={cn(
+                          "size-8 text-muted-foreground hover:text-destructive",
+                          cat.usage > 0 && "opacity-40"
+                        )}
+                        aria-label="Excluir"
+                        title={
+                          cat.usage > 0
+                            ? "Em uso: renomeie ou mescle antes de excluir."
+                            : undefined
+                        }
+                        disabled={cat.usage > 0}
+                        onClick={() => setDeleteTarget(cat)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </li>
             ))}
@@ -412,12 +521,61 @@ export function LabelManager({ actor, kind }: Props) {
       </AlertDialog>
 
       <Dialog
+        open={people !== null}
+        onOpenChange={(o) => {
+          if (!o && !peoplePending) setPeople(null)
+        }}
+      >
+        <DialogContent>
+          {people && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Participantes de {people.name}</DialogTitle>
+                <DialogDescription>
+                  {PEOPLE_HINT} As transações já lançadas não mudam.
+                </DialogDescription>
+              </DialogHeader>
+              <ParticipantPicker
+                participants={allParticipants.filter(
+                  (p) => !p.is_archived || people.selected.includes(p.name)
+                )}
+                value={people.selected}
+                onChange={(selected) => setPeople({ ...people, selected })}
+              />
+              <DialogFooter>
+                <Button
+                  variant="ghost"
+                  onClick={() => setPeople(null)}
+                  disabled={peoplePending}
+                >
+                  Cancelar
+                </Button>
+                <Button onClick={handleSavePeople} disabled={peoplePending}>
+                  {peoplePending ? <Loader2 className="size-4 animate-spin" /> : <Check />}
+                  Salvar
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {summaryItem && (
+        <EventSummaryDialog
+          name={summaryItem.name}
+          closed={summaryItem.closed}
+          pending={statePending}
+          onClose={() => setSummaryName(null)}
+          onToggleClosed={() =>
+            changeState(summaryItem.name, summaryItem.closed ? "reopen" : "close")
+          }
+        />
+      )}
+
+      <Dialog
         open={addOpen}
         onOpenChange={(o) => {
-          if (!o && !addPending) {
-            setAddOpen(false)
-            setAddName("")
-          }
+          if (!o && !addPending) closeAdd()
         }}
       >
         <DialogContent>
@@ -437,10 +595,21 @@ export function LabelManager({ actor, kind }: Props) {
               placeholder={copy.example}
             />
           </div>
+          {copy.hasParticipants && (
+            <div className="space-y-2">
+              <Label>Participantes</Label>
+              <ParticipantPicker
+                participants={activeParticipants}
+                value={addParticipants}
+                onChange={setAddParticipants}
+              />
+              <p className="text-xs text-muted-foreground">{PEOPLE_HINT}</p>
+            </div>
+          )}
           <DialogFooter>
             <Button
               variant="ghost"
-              onClick={() => setAddOpen(false)}
+              onClick={closeAdd}
               disabled={addPending}
             >
               Cancelar

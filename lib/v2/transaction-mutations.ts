@@ -14,6 +14,8 @@ export type CreatePayload = {
   description: string
   category: string | null
   event?: string | null
+  /** Participantes com que o evento nasce, se ele ainda não existir. */
+  event_participants?: string[]
   paid_by: string
   date: string
   amount: number
@@ -67,7 +69,7 @@ export async function createTransaction(p: CreatePayload): Promise<Transaction> 
     .select("*")
     .single()
   if (error) throw new Error(error.message)
-  if (p.event) await upsertEvent(p.event)
+  if (p.event) await upsertEvent(p.event, p.event_participants)
   let final = data!
   if (p.receipt_file) {
     try {
@@ -101,7 +103,7 @@ export async function updateTransaction(p: UpdatePayload): Promise<Transaction> 
     .select("*")
     .single()
   if (error) throw new Error(error.message)
-  if (p.event) await upsertEvent(p.event)
+  if (p.event) await upsertEvent(p.event, p.event_participants)
   let final = data!
   if (p.receipt_file) {
     try {

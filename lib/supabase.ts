@@ -62,12 +62,13 @@ export const getEvents = async () => {
   return await client.from("events").select("*").order("created_at", { ascending: false })
 }
 
-export const upsertEvent = async (name: string) => {
+/** Garante que o evento existe; não altera um evento já criado. */
+export const upsertEvent = async (name: string, participants: string[] = []) => {
   const value = name.trim()
   if (!value) return { error: null }
   return await getSupabaseClient()
     .from("events")
-    .upsert({ name: value }, { onConflict: "name", ignoreDuplicates: true })
+    .upsert({ name: value, participants }, { onConflict: "name", ignoreDuplicates: true })
 }
 
 export const getMonthlyIncomes = async () => {

@@ -47,7 +47,7 @@ export function BulkQuickEditDialog({
   const [field, setField] = React.useState<QuickField>("category")
   const [value, setValue] = React.useState("")
   const { categories } = useCategories()
-  const { events } = useEvents()
+  const { openEvents } = useEvents()
   const { active: members } = useParticipants()
 
   React.useEffect(() => {
@@ -114,7 +114,7 @@ export function BulkQuickEditDialog({
                 id="bulk-event"
                 value={value}
                 onChange={setValue}
-                events={events}
+                events={openEvents}
               />
             </div>
           ) : (
@@ -178,7 +178,7 @@ export function BulkAdvancedEditDialog({
   const [paidBy, setPaidBy] = React.useState("")
   const [date, setDate] = React.useState("")
   const { categories } = useCategories()
-  const { events } = useEvents()
+  const { openEvents } = useEvents()
   const { active: members } = useParticipants()
 
   React.useEffect(() => {
@@ -240,7 +240,7 @@ export function BulkAdvancedEditDialog({
               id="adv-event"
               value={event}
               onChange={setEvent}
-              events={events}
+              events={openEvents}
               placeholder="Manter atual"
               allowEmpty={false}
             />
