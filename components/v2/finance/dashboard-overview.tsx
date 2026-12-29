@@ -63,7 +63,6 @@ export function DashboardOverview({
       <div className="grid gap-3 md:gap-4 xl:grid-cols-[1.7fr_1fr]">
         <BalancePanel
           metrics={metrics}
-          currentUser={currentUser}
           startDate={effectiveFilters.start}
           endDate={effectiveFilters.end}
           periodControls={periodControls}

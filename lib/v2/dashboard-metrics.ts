@@ -53,8 +53,6 @@ export type DashboardMetrics = {
   dailyBreakdown: Record<string, DailyDelta[]>
   /** Net debts simplified (over full transactions set). */
   simplifiedDebts: Debt[]
-  /** Debts touching current user only, with sign relative to them. */
-  myDebts: { from: string; to: string; amount: number }[]
   /** Net balance for current user: positive = receivable, negative = payable. */
   totalBalance: number
   /** First/last dates available across user transactions, for date-range pickers. */
@@ -274,7 +272,6 @@ export function computeDashboardMetrics(args: {
     chartSeries,
     dailyBreakdown,
     simplifiedDebts,
-    myDebts,
     totalBalance,
     dateRange: { min, max },
   }
