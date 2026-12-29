@@ -59,12 +59,12 @@ export default function AdminOverviewPage() {
   if (sections.length === 0) return null
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:gap-8 md:px-8 md:py-12">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 md:gap-8 md:px-8 md:py-12">
       <header className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground max-md:hidden">
           Admin
         </p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
+        <h1 className="font-display text-xl font-semibold md:text-3xl tracking-tight">
           Painel administrativo
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ export default function AdminOverviewPage() {
             className="group"
           >
             <Card className="h-full transition-colors hover:border-foreground/20 hover:bg-accent/40">
-              <CardHeader className="flex-row items-center gap-3 space-y-0">
+              <CardHeader className="flex-row items-center gap-3 space-y-0 max-md:p-4">
                 <div className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground transition-colors group-hover:text-foreground">
                   <Icon className="size-5" />
                 </div>
@@ -89,7 +89,7 @@ export default function AdminOverviewPage() {
                 </div>
                 <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
               </CardHeader>
-              <CardContent>
+              <CardContent className="max-md:p-4 max-md:pt-0">
                 <CardDescription>{description}</CardDescription>
               </CardContent>
             </Card>

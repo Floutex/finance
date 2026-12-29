@@ -4,6 +4,7 @@ import * as React from "react"
 import { CalendarHeart, Check, ChevronsUpDown, Plus, Tag, X, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/components/v2/primitives/utils"
+import { isTouchDevice } from "@/hooks/use-media-query"
 import {
   Command,
   CommandEmpty,
@@ -61,7 +62,7 @@ export function CategoryCombobox({
   onChange,
   categories,
   id,
-  placeholder = "Selecionar categoria",
+  placeholder = "Selecionar",
   disabled,
   className,
   allowCreate = true,
@@ -92,6 +93,8 @@ export function CategoryCombobox({
 
   return (
     <Popover
+      // Dentro de um Dialog, só o popover modal deixa a lista rolar.
+      modal
       open={open}
       onOpenChange={(o) => {
         setOpen(o)
@@ -106,7 +109,7 @@ export function CategoryCombobox({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "flex h-9 w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-sm ring-offset-background transition-colors hover:bg-accent/40 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-9 w-full items-center max-md:h-11 gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-sm ring-offset-background transition-colors hover:bg-accent/40 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             !value && "text-muted-foreground",
             className
           )}
@@ -119,6 +122,10 @@ export function CategoryCombobox({
       <PopoverContent
         className="w-[--radix-popover-trigger-width] min-w-[14rem] p-0"
         align="start"
+        onOpenAutoFocus={(e) => {
+          // No toque, focar a busca abriria o teclado por cima da lista.
+          if (isTouchDevice()) e.preventDefault()
+        }}
       >
         <Command shouldFilter={false}>
           <CommandInput

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Filter, X } from "lucide-react"
+import { SlidersHorizontal, X } from "lucide-react"
 
 import {
   Sheet,
@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/v2/primitives/button"
 import { Input } from "@/components/v2/primitives/input"
 import { Label } from "@/components/v2/primitives/label"
-import { Badge } from "@/components/v2/primitives/badge"
 import { DateRangePicker } from "@/components/v2/primitives/date-picker"
 import { cn } from "@/components/v2/primitives/utils"
 import {
@@ -22,18 +21,8 @@ import {
   type TransactionsToolbarValue,
 } from "@/components/v2/transactions/transactions-toolbar"
 import { EventCombobox } from "@/components/v2/transactions/category-combobox"
+import { RangeChips } from "@/components/v2/transactions/range-chips"
 import { useEvents } from "@/hooks/use-events"
-
-const RANGES = ["1M", "3M", "6M", "1A", "ALL"] as const
-type Range = (typeof RANGES)[number]
-
-const RANGE_LABELS: Record<Range, string> = {
-  "1M": "1 mês",
-  "3M": "3 meses",
-  "6M": "6 meses",
-  "1A": "1 ano",
-  ALL: "Tudo",
-}
 
 type MobileFiltersSheetProps = {
   value: TransactionsToolbarValue
@@ -56,12 +45,10 @@ export function MobileFiltersSheet({
   }, [open, value])
 
   const activeCount = [
-    value.search ? 1 : 0,
-    value.event ? 1 : 0,
-    value.start ? 1 : 0,
-    value.end ? 1 : 0,
-    value.activeRange ? 1 : 0,
-  ].reduce((a, b) => a + b, 0)
+    value.search,
+    value.event,
+    value.start || value.end || (value.activeRange && value.activeRange !== "ALL"),
+  ].filter(Boolean).length
 
   const apply = () => {
     onChange(draft)
@@ -79,23 +66,23 @@ export function MobileFiltersSheet({
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="icon"
         onClick={() => setOpen(true)}
-        className={cn("md:hidden", className)}
+        aria-label={activeCount > 0 ? `Filtros, ${activeCount} em uso` : "Filtros"}
+        className={cn("relative shrink-0 max-md:size-11 md:hidden", className)}
       >
-        <Filter className="size-3.5" />
-        Filtros
+        <SlidersHorizontal />
         {activeCount > 0 && (
-          <Badge variant="default" className="ml-1 tabular-nums">
+          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-semibold tabular-nums text-primary-foreground">
             {activeCount}
-          </Badge>
+          </span>
         )}
       </Button>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"
-          className="max-h-[85vh] rounded-t-xl border-t border-border p-0"
+          className="flex max-h-[calc(var(--vvh)-var(--safe-t)-0.5rem)] flex-col gap-0 rounded-t-2xl border-t border-border p-0"
         >
           <SheetHeader>
             <SheetTitle>Filtros</SheetTitle>
@@ -103,7 +90,7 @@ export function MobileFiltersSheet({
               Refina a tabela e as métricas do período.
             </SheetDescription>
           </SheetHeader>
-          <div className="space-y-4 overflow-y-auto px-6 py-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
             <div className="space-y-1.5">
               <Label htmlFor="mfilter-search">Buscar</Label>
               <Input
@@ -131,24 +118,7 @@ export function MobileFiltersSheet({
             )}
             <div className="space-y-2">
               <Label>Período rápido</Label>
-              <div className="grid grid-cols-5 gap-1.5">
-                {RANGES.map((r) => (
-                  <Button
-                    key={r}
-                    variant={draft.activeRange === r ? "default" : "outline"}
-                    size="sm"
-                    onClick={() =>
-                      setDraft((d) => ({
-                        ...d,
-                        activeRange: d.activeRange === r ? null : r,
-                      }))
-                    }
-                    className="h-9 text-xs"
-                  >
-                    {RANGE_LABELS[r]}
-                  </Button>
-                ))}
-              </div>
+              <RangeChips value={draft} onChange={setDraft} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="mfilter-range">Período personalizado</Label>

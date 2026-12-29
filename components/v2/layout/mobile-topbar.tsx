@@ -24,7 +24,7 @@ export type MobileTopbarProps = {
 }
 
 /**
- * Fixed-top mobile header — hidden on `md` and up. Hamburger opens the sidebar
+ * Mobile header — hidden on `md` and up (o AppShell o fixa no topo). Hamburger opens the sidebar
  * as a drawer; `rightSlot` shows whatever account control fits the shell.
  */
 export function MobileTopbar({
@@ -41,7 +41,7 @@ export function MobileTopbar({
     <>
       <header
         className={cn(
-          "sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/95 px-3 backdrop-blur md:hidden",
+          "flex h-12 items-center gap-1 px-2 md:hidden",
           className
         )}
       >
@@ -65,7 +65,7 @@ export function MobileTopbar({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="left"
-          className="w-[280px] border-r border-sidebar-border bg-sidebar p-0"
+          className="w-[280px] border-r border-sidebar-border bg-sidebar p-0 [--sheet-t:--safe-t]"
         >
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <MobileSidebar

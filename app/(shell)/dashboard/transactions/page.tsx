@@ -26,7 +26,7 @@ import {
   BulkAdvancedEditDialog,
   BulkQuickEditDialog,
 } from "@/components/v2/transactions/bulk-edit-dialogs"
-import { Fab } from "@/components/v2/layout/fab"
+import { emitQuickAction, useQuickAction } from "@/lib/v2/quick-actions"
 import type { Tables } from "@/lib/database.types"
 
 const ReceiptAnalyzeSheet = dynamic(
@@ -38,12 +38,6 @@ const ReceiptAnalyzeSheet = dynamic(
 )
 
 type Transaction = Tables<"shared_transactions">
-
-function triggerCmdK() {
-  window.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "k", metaKey: true, ctrlKey: true })
-  )
-}
 
 export default function TransactionsPage() {
   const user = useSessionUser()
@@ -91,6 +85,9 @@ export default function TransactionsPage() {
     reload: reloadTransactions,
     setRowSelection,
   })
+
+  useQuickAction("create", () => m.setSheetMode("create"))
+  useQuickAction("receipt", () => m.setReceiptOpen(true))
 
   useHotkeys(
     React.useMemo(
@@ -144,35 +141,39 @@ export default function TransactionsPage() {
     [participants]
   )
 
+  const canDelete = React.useCallback(
+    (t: Transaction) => isAdmin || canDeleteOthers || t.paid_by === user,
+    [isAdmin, canDeleteOthers, user]
+  )
+  const editing =
+    m.sheetMode && m.sheetMode !== "create" ? m.sheetMode.transaction : null
+
   const rowActionsRenderer = React.useCallback(
     (t: Transaction) => (
       <TransactionRowActions
         transaction={t}
-        canDelete={isAdmin || canDeleteOthers || t.paid_by === user}
+        canDelete={canDelete(t)}
         onEdit={(transaction) => m.setSheetMode({ kind: "edit", transaction })}
         onDelete={(transaction) => m.setPendingDelete(transaction)}
       />
     ),
-    [isAdmin, canDeleteOthers, user, m]
+    [canDelete, m]
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+    <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-3 p-3 md:gap-5 md:px-8 md:py-6">
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-xl font-semibold tracking-tight md:text-2xl">
             Transações
-          </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            Todas as transações
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground md:text-sm">
             {metrics
               ? `${metrics.filteredTransactions.length} de ${metrics.userTransactions.length} visíveis`
               : "—"}
           </p>
         </div>
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="flex items-center gap-2 max-md:[&>:not([aria-pressed])]:hidden">
           {isAdmin && (
             <Button
               variant={viewAll ? "default" : "outline"}
@@ -187,7 +188,7 @@ export default function TransactionsPage() {
             <ScanLine />
             Analisar recibo
           </Button>
-          <Button variant="outline" onClick={() => triggerCmdK()}>
+          <Button variant="outline" onClick={() => emitQuickAction("quick")}>
             <Sparkles />
             <span>Quick-add</span>
             <kbd className="hidden rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium md:inline-block">
@@ -257,6 +258,14 @@ export default function TransactionsPage() {
             await m.handleEdit(m.sheetMode.transaction.id, values)
           }
         }}
+        onDelete={
+          editing && canDelete(editing)
+            ? () => {
+                m.setSheetMode(null)
+                m.setPendingDelete(editing)
+              }
+            : undefined
+        }
       />
 
       <DeleteTransactionDialog
@@ -310,8 +319,6 @@ export default function TransactionsPage() {
           payerNames={canEditPayer ? undefined : [user]}
         />
       )}
-
-      <Fab onClick={() => m.setSheetMode("create")} aria-label="Nova transação" />
     </div>
   )
 }

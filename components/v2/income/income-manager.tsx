@@ -64,12 +64,12 @@ export function IncomeManager() {
   }, [incomes])
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 md:gap-8 md:px-8 md:py-8">
       <header className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground max-md:hidden">
           Ganho mensal
         </p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
+        <h1 className="font-display text-xl font-semibold md:text-3xl tracking-tight">
           Renda mensal
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
@@ -148,7 +148,7 @@ function PersonIncomeCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+      <CardHeader className="flex flex-row items-center gap-3 space-y-0 max-md:p-4">
         <ParticipantAvatar name={person} size="md" />
         <div className="flex-1 space-y-0.5">
           <CardTitle className="text-base">{person}</CardTitle>
@@ -159,9 +159,9 @@ function PersonIncomeCard({
           </CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 max-md:p-4 max-md:pt-0">
         {activeFixed && (
-          <div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
             <Lock className="size-3.5 text-primary" />
             <span className="text-muted-foreground">Renda fixa ativa:</span>
             <Currency value={activeFixed.amount} className="font-medium" />

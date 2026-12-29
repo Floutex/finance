@@ -195,13 +195,13 @@ export function LabelManager({ actor, kind }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 md:gap-8 md:px-8 md:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground max-md:hidden">
             Admin
           </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
+          <h1 className="font-display text-xl font-semibold md:text-3xl tracking-tight">
             {copy.title}
           </h1>
         </div>

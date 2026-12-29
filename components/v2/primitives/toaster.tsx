@@ -2,11 +2,16 @@
 
 import { Toaster as SonnerToaster, toast } from "sonner"
 
+import { useIsDesktop } from "@/hooks/use-media-query"
+
 export function Toaster() {
+  const isDesktop = useIsDesktop()
   return (
     <SonnerToaster
       theme="dark"
-      position="bottom-right"
+      // No celular o rodapé é da barra de navegação e do teclado.
+      position={isDesktop ? "bottom-right" : "top-center"}
+      mobileOffset={{ top: "calc(var(--safe-t) + 0.75rem)" }}
       richColors
       closeButton
       toastOptions={{

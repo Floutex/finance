@@ -120,12 +120,12 @@ export function AuditLog() {
   }, [actor, action, start, end])
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 md:gap-8 md:px-8 md:py-8">
       <header className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground max-md:hidden">
           Admin
         </p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
+        <h1 className="font-display text-xl font-semibold md:text-3xl tracking-tight">
           Histórico de atividades
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -134,7 +134,7 @@ export function AuditLog() {
         </p>
       </header>
 
-      <div className="surface-1 grid gap-3 rounded-lg p-4 md:grid-cols-4">
+      <div className="surface-1 grid grid-cols-2 gap-3 rounded-lg p-3 md:grid-cols-4 md:p-4">
         <div className="space-y-1">
           <Label htmlFor="audit-actor" className="text-xs text-muted-foreground">
             Ator
@@ -169,7 +169,7 @@ export function AuditLog() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1 md:col-span-2">
+        <div className="col-span-2 space-y-1">
           <Label htmlFor="audit-range" className="text-xs text-muted-foreground">
             Período
           </Label>
@@ -222,7 +222,7 @@ export function AuditLog() {
                     ) : (
                       <ChevronRight className="size-3.5 text-muted-foreground" />
                     )}
-                    <span className="min-w-[140px] tabular-nums text-xs text-muted-foreground">
+                    <span className="tabular-nums md:min-w-[140px] text-xs text-muted-foreground">
                       {format(parseISO(row.created_at), "dd MMM HH:mm", {
                         locale: ptBR,
                       })}
@@ -250,11 +250,13 @@ export function AuditLog() {
                         ? "excluiu"
                         : "editou"}
                     </Badge>
-                    <span className="flex-1 truncate text-sm">{desc}</span>
+                    <span className="min-w-0 truncate text-sm max-md:order-last max-md:basis-full max-md:pl-[26px] md:flex-1">
+                      {desc}
+                    </span>
                     {typeof amount === "number" && (
                       <Currency
                         value={amount}
-                        className="text-sm text-muted-foreground"
+                        className="ml-auto text-sm text-muted-foreground"
                       />
                     )}
                   </button>

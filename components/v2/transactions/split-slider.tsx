@@ -131,10 +131,12 @@ export function SplitSlider({
     const up = () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
+      window.removeEventListener("pointercancel", up)
       document.body.style.userSelect = ""
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
+    window.addEventListener("pointercancel", up)
     document.body.style.userSelect = "none"
   }
 
@@ -167,7 +169,7 @@ export function SplitSlider({
       {/* Visual bar */}
       <div
         ref={barRef}
-        className="relative h-10 w-full select-none overflow-hidden rounded-md border border-border bg-muted/40"
+        className="relative h-10 w-full select-none max-md:h-12 overflow-hidden rounded-md border border-border bg-muted/40"
       >
         <div className="flex h-full w-full">
           {participants.map((name) => {
@@ -201,13 +203,13 @@ export function SplitSlider({
             <div
               key={i}
               onPointerDown={startDrag(i)}
-              className="group absolute top-0 z-10 h-full w-4 -translate-x-1/2 cursor-ew-resize touch-none"
+              className="group absolute top-0 z-10 h-full w-4 -translate-x-1/2 max-md:w-11 cursor-ew-resize touch-none"
               style={{ left }}
               role="separator"
               aria-orientation="vertical"
             >
               <div className="mx-auto h-full w-px bg-foreground/30 transition-colors group-hover:w-0.5 group-hover:bg-foreground/60" />
-              <div className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-background shadow-sm transition-transform group-hover:scale-110" />
+              <div className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 max-md:size-5 rounded-full border border-border bg-background shadow-sm transition-transform group-hover:scale-110" />
             </div>
           )
         })}
@@ -252,7 +254,7 @@ export function SplitSlider({
                   }}
                 />
               </div>
-              <div className="relative w-[78px]">
+              <div className="relative w-[84px]">
                 <Input
                   inputMode="decimal"
                   aria-label={`Porcentagem de ${name}`}

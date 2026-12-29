@@ -57,7 +57,7 @@ export function PinPad() {
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-6",
+        "flex w-full cursor-pointer flex-col items-center gap-4 rounded-lg py-4 max-md:bg-muted/40",
         state === "error" && "animate-[shake_0.4s_cubic-bezier(0.36,0.07,0.19,0.97)_both]"
       )}
       onClick={() => inputRef.current?.focus()}
@@ -106,7 +106,8 @@ export function PinPad() {
         )}
         {state === "idle" && (
           <span className="text-muted-foreground">
-            Digite seu PIN
+            <span className="md:hidden">Toque aqui e digite seu PIN</span>
+            <span className="max-md:hidden">Digite seu PIN</span>
           </span>
         )}
       </div>

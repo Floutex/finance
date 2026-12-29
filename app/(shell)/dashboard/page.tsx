@@ -17,6 +17,8 @@ import { useHotkeys } from "@/hooks/use-hotkeys"
 import { Button } from "@/components/v2/primitives/button"
 import { Skeleton } from "@/components/v2/primitives/skeleton"
 import { DashboardOverview } from "@/components/v2/finance/dashboard-overview"
+import { MobileFiltersSheet } from "@/components/v2/transactions/mobile-filters-sheet"
+import { RangeChips } from "@/components/v2/transactions/range-chips"
 import { TransactionsWorkspace } from "@/components/v2/transactions/transactions-workspace"
 import { TransactionSheet } from "@/components/v2/transactions/transaction-sheet"
 import { TransactionRowActions } from "@/components/v2/transactions/transaction-row-actions"
@@ -27,7 +29,7 @@ import {
   BulkAdvancedEditDialog,
   BulkQuickEditDialog,
 } from "@/components/v2/transactions/bulk-edit-dialogs"
-import { Fab } from "@/components/v2/layout/fab"
+import { emitQuickAction, useQuickAction } from "@/lib/v2/quick-actions"
 import type { Tables } from "@/lib/database.types"
 
 const ReceiptAnalyzeSheet = dynamic(
@@ -45,12 +47,6 @@ function getGreeting() {
   if (h < 12) return "Bom dia"
   if (h < 18) return "Boa tarde"
   return "Boa noite"
-}
-
-function triggerCmdK() {
-  window.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "k", metaKey: true, ctrlKey: true })
-  )
 }
 
 export default function DashboardPage() {
@@ -105,6 +101,9 @@ export default function DashboardPage() {
     setRowSelection,
   })
 
+  useQuickAction("create", () => m.setSheetMode("create"))
+  useQuickAction("receipt", () => m.setReceiptOpen(true))
+
   useHotkeys(
     React.useMemo(
       () => [
@@ -157,38 +156,40 @@ export default function DashboardPage() {
     [participants]
   )
 
+  const canDelete = React.useCallback(
+    (t: Transaction) => isAdmin || canDeleteOthers || t.paid_by === user,
+    [isAdmin, canDeleteOthers, user]
+  )
+  const editing =
+    m.sheetMode && m.sheetMode !== "create" ? m.sheetMode.transaction : null
+
   const rowActionsRenderer = React.useCallback(
     (t: Transaction) => (
       <TransactionRowActions
         transaction={t}
-        canDelete={isAdmin || canDeleteOthers || t.paid_by === user}
+        canDelete={canDelete(t)}
         onEdit={(transaction) =>
           m.setSheetMode({ kind: "edit", transaction })
         }
         onDelete={(transaction) => m.setPendingDelete(transaction)}
       />
     ),
-    [isAdmin, canDeleteOthers, user, m]
+    [canDelete, m]
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Dashboard
-          </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            {getGreeting()}
-            {user ? `, ${user}` : ""}
-          </h1>
-        </div>
+    <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-3 p-3 md:gap-5 md:px-8 md:py-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 max-md:sr-only">
+        <h1 className="font-display text-2xl font-semibold tracking-tight">
+          {getGreeting()}
+          {user ? `, ${user}` : ""}
+        </h1>
         <div className="hidden items-center gap-2 md:flex">
           <Button variant="outline" onClick={() => m.setReceiptOpen(true)}>
             <ScanLine />
             Analisar recibo
           </Button>
-          <Button variant="outline" onClick={() => triggerCmdK()}>
+          <Button variant="outline" onClick={() => emitQuickAction("quick")}>
             <Sparkles />
             <span>Quick-add</span>
             <kbd className="hidden rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium md:inline-block">
@@ -211,6 +212,20 @@ export default function DashboardPage() {
             currentUser={user!}
             effectiveFilters={effectiveFilters}
             daysInPeriod={daysInPeriod}
+            periodControls={
+              <div className="flex items-center gap-2 md:hidden">
+                <RangeChips
+                  value={toolbar}
+                  onChange={setToolbar}
+                  disabled={!fullDateRange.max}
+                />
+                <MobileFiltersSheet
+                  value={toolbar}
+                  onChange={setToolbar}
+                  className="max-md:size-10"
+                />
+              </div>
+            }
           />
 
           <TransactionsWorkspace
@@ -220,19 +235,15 @@ export default function DashboardPage() {
             onToolbarChange={setToolbar}
             disabledQuickRange={!fullDateRange.max}
             enableSelection
+            mobilePreview
             rowSelection={rowSelection}
             onRowSelectionChange={setRowSelection}
             rowActions={rowActionsRenderer}
             onRowClick={(t) => m.setSheetMode({ kind: "edit", transaction: t })}
             heading={
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold">Transações</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Todas as transações visíveis para você no período.
-                  </p>
-                </div>
-              </div>
+              <h2 className="text-sm font-medium md:text-base md:font-semibold">
+                Transações
+              </h2>
             }
           />
         </>
@@ -272,6 +283,14 @@ export default function DashboardPage() {
             await m.handleEdit(m.sheetMode.transaction.id, values)
           }
         }}
+        onDelete={
+          editing && canDelete(editing)
+            ? () => {
+                m.setSheetMode(null)
+                m.setPendingDelete(editing)
+              }
+            : undefined
+        }
       />
 
       <DeleteTransactionDialog
@@ -325,27 +344,22 @@ export default function DashboardPage() {
           payerNames={canEditPayer ? undefined : [user]}
         />
       )}
-
-      <Fab onClick={() => m.setSheetMode("create")} aria-label="Nova transação" />
     </div>
   )
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="flex flex-col gap-8">
-      <Skeleton className="h-40 w-full rounded-lg" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <Skeleton className="h-28 rounded-lg" />
-        <Skeleton className="h-28 rounded-lg" />
-        <Skeleton className="h-28 rounded-lg" />
-        <Skeleton className="h-28 rounded-lg" />
+    <>
+      <div className="grid gap-3 md:gap-4 xl:grid-cols-[1.7fr_1fr]">
+        <Skeleton className="h-64 rounded-lg" />
+        <Skeleton className="h-36 rounded-lg xl:h-64" />
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Skeleton className="h-80 rounded-lg" />
-        <Skeleton className="h-80 rounded-lg" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-64 rounded-lg" />
+        <Skeleton className="hidden h-64 rounded-lg lg:block" />
       </div>
       <Skeleton className="h-96 rounded-lg" />
-    </div>
+    </>
   )
 }

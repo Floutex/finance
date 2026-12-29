@@ -18,6 +18,7 @@ const PopoverContent = React.forwardRef<
       ref={ref}
       align={align}
       sideOffset={sideOffset}
+      collisionPadding={8}
       className={cn(
         // `pointer-events-auto`: the content portals to <body>, which a modal
         // Dialog locks with `pointer-events: none`. Without this the dropdown

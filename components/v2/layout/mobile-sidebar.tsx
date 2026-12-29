@@ -31,7 +31,7 @@ export function MobileSidebar({
   onNavigate,
 }: MobileSidebarProps) {
   return (
-    <div className="flex h-full flex-col text-sidebar-foreground">
+    <div className="flex h-full flex-col pt-[--safe-t] text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2 px-3">
         <Link href={brandHref} onClick={onNavigate} className="flex items-center gap-2">
           <BrandIcon />
@@ -52,7 +52,7 @@ export function MobileSidebar({
           </>
         )}
       </ScrollArea>
-      <div className="border-t border-sidebar-border p-2">{footer}</div>
+      <div className="border-t border-sidebar-border p-2 pb-[calc(0.5rem+var(--safe-b))]">{footer}</div>
     </div>
   )
 }

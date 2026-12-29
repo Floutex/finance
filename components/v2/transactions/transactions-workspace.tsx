@@ -1,11 +1,15 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
+import { ListChecks, Search } from "lucide-react"
 import type { RowSelectionState } from "@tanstack/react-table"
 
 import type { Tables } from "@/lib/database.types"
 import type { Participant } from "@/lib/participants-cache"
 
+import { Button } from "@/components/v2/primitives/button"
+import { Input } from "@/components/v2/primitives/input"
 import { TransactionsTable } from "@/components/v2/transactions/transactions-table"
 import {
   TransactionsToolbar,
@@ -36,7 +40,11 @@ export type TransactionsWorkspaceProps = {
   /** Items per page. Default 25. */
   pageSize?: number
   mobilePageSize?: number
+  /** No celular mostra só as mais recentes, com link para a página completa. */
+  mobilePreview?: boolean
 }
+
+const PREVIEW_ROWS = 6
 
 export function TransactionsWorkspace({
   transactions,
@@ -52,7 +60,9 @@ export function TransactionsWorkspace({
   heading,
   pageSize,
   mobilePageSize,
+  mobilePreview = false,
 }: TransactionsWorkspaceProps) {
+  const [selecting, setSelecting] = React.useState(false)
   const mobileSelection = (rowSelection ?? {}) as Record<string, boolean>
   const handleMobileToggle = React.useCallback(
     (id: string, next: boolean) => {
@@ -70,15 +80,44 @@ export function TransactionsWorkspace({
   return (
     <section className="flex flex-col gap-3">
       {heading}
-      <div className="flex items-center justify-between gap-2">
-        <TransactionsToolbar
-          value={toolbar}
-          onChange={onToolbarChange}
-          disabledQuickRange={disabledQuickRange}
-          className="flex-1"
-        />
-        <MobileFiltersSheet value={toolbar} onChange={onToolbarChange} />
-      </div>
+      <TransactionsToolbar
+        value={toolbar}
+        onChange={onToolbarChange}
+        disabledQuickRange={disabledQuickRange}
+      />
+      {!mobilePreview && (
+        <div className="flex items-center gap-2 md:hidden">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              enterKeyHint="search"
+              aria-label="Buscar transações"
+              placeholder="Buscar transações…"
+              value={toolbar.search}
+              onChange={(e) => onToolbarChange({ ...toolbar, search: e.target.value })}
+              className="pl-9"
+            />
+          </div>
+          <MobileFiltersSheet value={toolbar} onChange={onToolbarChange} />
+          {enableSelection && (
+            <Button
+              type="button"
+              variant={selecting ? "default" : "outline"}
+              size="icon"
+              className="max-md:size-11"
+              aria-label={selecting ? "Concluir seleção" : "Selecionar várias"}
+              aria-pressed={selecting}
+              onClick={() => {
+                if (selecting) onRowSelectionChange?.({})
+                setSelecting(!selecting)
+              }}
+            >
+              <ListChecks />
+            </Button>
+          )}
+        </div>
+      )}
       <div className="hidden md:block">
         <TransactionsTable
           transactions={transactions}
@@ -96,9 +135,17 @@ export function TransactionsWorkspace({
           transactions={transactions}
           participants={participants}
           selection={mobileSelection}
+          selecting={selecting}
           onToggleSelect={handleMobileToggle}
           onRowClick={onRowClick}
-          pageSize={mobilePageSize}
+          pageSize={mobilePreview ? PREVIEW_ROWS : mobilePageSize}
+          footer={
+            mobilePreview ? (
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/transactions">Ver todas as transações</Link>
+              </Button>
+            ) : undefined
+          }
         />
       </div>
     </section>

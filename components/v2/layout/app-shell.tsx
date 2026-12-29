@@ -13,13 +13,17 @@ import {
 } from "lucide-react"
 
 import { Sidebar, type SidebarSecondaryNav } from "@/components/v2/layout/sidebar"
+import { BottomNav } from "@/components/v2/layout/bottom-nav"
 import { MobileTopbar } from "@/components/v2/layout/mobile-topbar"
 import { OfflineBanner } from "@/components/v2/layout/offline-banner"
 import { ShortcutsCheatsheet } from "@/components/v2/layout/shortcuts-cheatsheet"
 import { UserMenu } from "@/components/v2/layout/user-menu"
 import type { NavItem } from "@/components/v2/layout/nav-section"
 import { clearSession, readSession, validateSession, writeSession } from "@/lib/session"
+import { reloadTransactions } from "@/lib/transactions-cache"
 import { useUserPermissions } from "@/hooks/use-user-permissions"
+
+const STALE_AFTER_MS = 60_000
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -53,11 +57,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [router])
 
+  // App instalado volta do segundo plano sem recarregar a página: sem isto o
+  // saldo ficaria parado no da última abertura.
+  React.useEffect(() => {
+    if (!user) return
+    let lastLoad = Date.now()
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return
+      if (Date.now() - lastLoad < STALE_AFTER_MS) return
+      lastLoad = Date.now()
+      reloadTransactions().catch(() => {})
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    return () => document.removeEventListener("visibilitychange", onVisible)
+  }, [user])
+
   const { permissions } = useUserPermissions(user)
 
   if (!checked || !user) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background">
+      <div className="grid min-h-dvh place-items-center bg-background">
         <div className="text-xs uppercase tracking-wider text-muted-foreground">
           Carregando…
         </div>
@@ -91,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : null
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-dvh bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <a
         href="#v2-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:text-primary-foreground"
@@ -104,17 +123,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         footer={(collapsed) => <UserMenu user={user} collapsed={collapsed} />}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <OfflineBanner />
-        <MobileTopbar
-          primaryNav={primaryNav}
-          secondaryNav={secondaryNav}
-          drawerFooter={<UserMenu user={user} />}
-          rightSlot={<UserMenu user={user} collapsed />}
-        />
-        <main id="v2-main" className="min-w-0 flex-1">
+        <div className="sticky top-0 z-30 bg-background/95 backdrop-blur max-md:border-b max-md:border-border max-md:pt-[--safe-t]">
+          <OfflineBanner />
+          <MobileTopbar
+            primaryNav={primaryNav}
+            secondaryNav={secondaryNav}
+            drawerFooter={<UserMenu user={user} />}
+            rightSlot={<UserMenu user={user} collapsed />}
+          />
+        </div>
+        <main
+          id="v2-main"
+          className="min-w-0 flex-1 max-md:pb-[calc(var(--bottom-nav)+var(--safe-b))]"
+        >
           {children}
         </main>
       </div>
+      <BottomNav />
       <ShortcutsCheatsheet />
     </div>
   )

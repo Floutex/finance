@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/v2/primitives/select"
 import { Separator } from "@/components/v2/primitives/separator"
-import { DatePicker } from "@/components/v2/primitives/date-picker"
+import { DatePicker, toISODate } from "@/components/v2/primitives/date-picker"
 import { ParticipantBadge } from "@/components/v2/finance/participant-badge"
 import { ReceiptUpload } from "@/components/v2/transactions/receipt-upload"
 import { CategoryCombobox, EventCombobox } from "@/components/v2/transactions/category-combobox"
@@ -26,6 +26,7 @@ import {
   SplitSlider,
   reconcileShares,
 } from "@/components/v2/transactions/split-slider"
+import { isTouchDevice } from "@/hooks/use-media-query"
 import { useCategories } from "@/hooks/use-categories"
 import { useEvents } from "@/hooks/use-events"
 import { useParticipants } from "@/hooks/use-participants"
@@ -93,7 +94,8 @@ const schema = z.object({
   customShares: z.record(z.number()).nullable(),
 })
 
-const todayISO = () => new Date().toISOString().slice(0, 10)
+/** Data local: em UTC, depois das 21h em Brasília já seria amanhã. */
+const todayISO = () => toISODate(new Date())
 
 export const blankFormValues = (
   defaults: { paid_by?: string; participants?: string[] } = {}
@@ -118,6 +120,8 @@ type TransactionFormProps = {
   onCancel?: () => void
   /** Async submit. Resolve when persisted (the parent closes the sheet then). */
   onSubmit: (values: TransactionFormSubmit) => Promise<void>
+  /** Conteúdo à esquerda dos botões do rodapé. */
+  footerStart?: React.ReactNode
   /** Submit button label. Default "Salvar". */
   submitLabel?: string
   /** Compact mode — used in quick-add. Hides custom-shares & receipt upload. */
@@ -138,6 +142,7 @@ export function TransactionForm({
   existingReceiptUrl,
   onCancel,
   onSubmit,
+  footerStart,
   submitLabel = "Salvar",
   compact = false,
   payerOptions,
@@ -158,6 +163,7 @@ export function TransactionForm({
     handleSubmit,
     watch,
     setValue,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormValues>({
     resolver: zodResolver(schema),
@@ -264,256 +270,275 @@ export function TransactionForm({
     <form
       onSubmit={onValid}
       noValidate
-      className={cn("flex flex-col gap-5", className)}
+      className={cn("flex min-h-0 flex-1 flex-col", className)}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="md:col-span-2 space-y-1.5">
-          <Label htmlFor="description">Descrição</Label>
-          <Input
-            id="description"
-            autoComplete="off"
-            placeholder="Ex.: Mercado, jantar, conta de luz"
-            {...register("description")}
-          />
-          {errors.description && (
-            <p className="text-xs text-destructive">
-              {errors.description.message}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="amount">Valor total</Label>
-          <Input
-            id="amount"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0,00"
-            {...register("amount")}
-          />
-          {errors.amount && (
-            <p className="text-xs text-destructive">{errors.amount.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="date">Data</Label>
-          <Controller
-            control={control}
-            name="date"
-            render={({ field }) => (
-              <DatePicker
-                id="date"
-                value={field.value}
-                onChange={field.onChange}
-                aria-label="Data"
-              />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 py-3 md:gap-5 md:px-6 md:py-4">
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 md:gap-4">
+          <div className="col-span-2 space-y-1.5">
+            <Label htmlFor="description">Descrição</Label>
+            <Input
+              id="description"
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder="Ex.: Mercado, jantar, conta de luz"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !isTouchDevice()) return
+                e.preventDefault()
+                setFocus("amount")
+              }}
+              {...register("description")}
+            />
+            {errors.description && (
+              <p className="text-xs text-destructive">
+                {errors.description.message}
+              </p>
             )}
-          />
-          {errors.date && (
-            <p className="text-xs text-destructive">{errors.date.message}</p>
-          )}
-        </div>
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="paid_by">Pago por</Label>
-          {canEditPayer ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="amount">Valor total</Label>
+            <Input
+              id="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0,00"
+              {...register("amount")}
+            />
+            {errors.amount && (
+              <p className="text-xs text-destructive">{errors.amount.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="date">Data</Label>
             <Controller
               control={control}
-              name="paid_by"
+              name="date"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="paid_by">
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {payers.map((m) => (
-                      <SelectItem key={m.id} value={m.name}>
-                        {m.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <DatePicker
+                  id="date"
+                  value={field.value}
+                  onChange={field.onChange}
+                  aria-label="Data"
+                />
               )}
             />
-          ) : (
-            <>
-              <div
-                id="paid_by"
-                className="flex h-9 items-center gap-2 rounded-md border border-input bg-muted/30 px-3 text-sm"
-              >
-                <Lock className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{formPaidBy || currentUser}</span>
-              </div>
-              <p className="text-[11px] leading-tight text-muted-foreground">
-                Sem permissão para registrar em nome de outra pessoa.
+            {errors.date && (
+              <p className="text-xs text-destructive">{errors.date.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="paid_by">Pago por</Label>
+            {canEditPayer ? (
+              <Controller
+                control={control}
+                name="paid_by"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="paid_by">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {payers.map((m) => (
+                        <SelectItem key={m.id} value={m.name}>
+                          {m.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            ) : (
+              <>
+                <div
+                  id="paid_by"
+                  className="flex h-9 items-center gap-2 max-md:h-11 rounded-md border border-input bg-muted/30 px-3 text-sm"
+                >
+                  <Lock className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{formPaidBy || currentUser}</span>
+                </div>
+                <p className="text-[11px] leading-tight text-muted-foreground max-md:sr-only">
+                  Sem permissão para registrar em nome de outra pessoa.
+                </p>
+              </>
+            )}
+            {errors.paid_by && (
+              <p className="text-xs text-destructive">
+                {errors.paid_by.message}
               </p>
-            </>
-          )}
-          {errors.paid_by && (
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="category">Categoria</Label>
+            <Controller
+              control={control}
+              name="category"
+              render={({ field }) => (
+                <CategoryCombobox
+                  id="category"
+                  value={field.value}
+                  onChange={field.onChange}
+                  categories={categories}
+                  allowCreate={allowCreateCategory}
+                />
+              )}
+            />
+          </div>
+
+          <div className="col-span-2 space-y-1.5">
+            <Label htmlFor="event">Evento</Label>
+            <Controller
+              control={control}
+              name="event"
+              render={({ field }) => (
+                <EventCombobox
+                  id="event"
+                  value={field.value}
+                  onChange={field.onChange}
+                  events={events}
+                />
+              )}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Participantes</Label>
+          <div className="flex flex-wrap gap-2">
+            {participants.map((p) => {
+              const selected = formParticipants.includes(p.name)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => toggleParticipant(p.name)}
+                  aria-pressed={selected}
+                  className={cn(
+                    "transition-opacity",
+                    !selected && "opacity-40 hover:opacity-70"
+                  )}
+                >
+                  <ParticipantBadge
+                    name={p.name}
+                    participants={participants}
+                    hex={p.color}
+                    className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
+                  />
+                </button>
+              )
+            })}
+          </div>
+          {errors.participants && (
             <p className="text-xs text-destructive">
-              {errors.paid_by.message}
+              {errors.participants.message as string}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="category">Categoria</Label>
-          <Controller
-            control={control}
-            name="category"
-            render={({ field }) => (
-              <CategoryCombobox
-                id="category"
-                value={field.value}
-                onChange={field.onChange}
-                categories={categories}
-                allowCreate={allowCreateCategory}
-              />
-            )}
-          />
-        </div>
+        {!compact && formParticipants.length >= 2 && (
+          <>
+            <Separator />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Divisão personalizada</p>
+                  <p className="text-xs text-muted-foreground max-md:hidden">
+                    Por padrão divide igualmente entre os participantes.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant={customSplitEnabled ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={handleToggleCustomSplit}
+                  disabled={!customSplitEnabled && totalAmount <= 0}
+                >
+                  <SplitSquareHorizontal />
+                  {customSplitEnabled ? "Manual" : "Dividir manualmente"}
+                </Button>
+              </div>
+              {customSplitEnabled && formCustomShares && (
+                <div className="space-y-3 rounded-md border border-border bg-background/40 p-3">
+                  <p className="text-xs text-muted-foreground">
+                    Arraste as divisórias ou edite o valor/%. A soma trava sempre no
+                    total.
+                  </p>
+                  <SplitSlider
+                    participants={formParticipants}
+                    shares={formCustomShares}
+                    total={totalAmount}
+                    participantsMeta={participants}
+                    onChange={(next) =>
+                      setValue("customShares", next, { shouldDirty: true })
+                    }
+                  />
+                  <div
+                    className={cn(
+                      "flex items-center justify-between border-t border-border pt-2 text-xs",
+                      customSplitValid ? "text-muted-foreground" : "text-destructive"
+                    )}
+                  >
+                    <span>Total distribuído</span>
+                    <span className="tabular-nums">
+                      {customSharesSum.toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}{" "}
+                      /{" "}
+                      {totalAmount.toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
-        <div className="md:col-span-2 space-y-1.5">
-          <Label htmlFor="event">Evento</Label>
-          <Controller
-            control={control}
-            name="event"
-            render={({ field }) => (
-              <EventCombobox
-                id="event"
-                value={field.value}
-                onChange={field.onChange}
-                events={events}
+        {!compact && (
+          <>
+            <Separator />
+            <div className="space-y-1.5">
+              <Label>Comprovante</Label>
+              <ReceiptUpload
+                value={receiptFile}
+                onChange={setReceiptFile}
+                existingUrl={existingReceiptUrl}
               />
-            )}
-          />
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
-      <div className="space-y-2">
-        <Label>Participantes</Label>
-        <div className="flex flex-wrap gap-2">
-          {participants.map((p) => {
-            const selected = formParticipants.includes(p.name)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => toggleParticipant(p.name)}
-                className={cn(
-                  "transition-opacity",
-                  !selected && "opacity-40 hover:opacity-70"
-                )}
-              >
-                <ParticipantBadge
-                  name={p.name}
-                  participants={participants}
-                  hex={p.color}
-                />
-              </button>
-            )
-          })}
-        </div>
-        {errors.participants && (
-          <p className="text-xs text-destructive">
-            {errors.participants.message as string}
+      <div className="space-y-2 border-t border-border px-4 pb-[calc(0.75rem+var(--safe-b))] pt-3 md:px-6 md:pb-4">
+        {submitError && (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {submitError}
           </p>
         )}
-      </div>
 
-      {!compact && formParticipants.length >= 2 && (
-        <>
-          <Separator />
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Divisão personalizada</p>
-                <p className="text-xs text-muted-foreground">
-                  Por padrão divide igualmente entre os participantes.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant={customSplitEnabled ? "secondary" : "outline"}
-                size="sm"
-                onClick={handleToggleCustomSplit}
-                disabled={!customSplitEnabled && totalAmount <= 0}
-              >
-                <SplitSquareHorizontal />
-                {customSplitEnabled ? "Manual" : "Dividir manualmente"}
-              </Button>
-            </div>
-            {customSplitEnabled && formCustomShares && (
-              <div className="space-y-3 rounded-md border border-border bg-background/40 p-3">
-                <p className="text-xs text-muted-foreground">
-                  Arraste as divisórias ou edite o valor/%. A soma trava sempre no
-                  total.
-                </p>
-                <SplitSlider
-                  participants={formParticipants}
-                  shares={formCustomShares}
-                  total={totalAmount}
-                  participantsMeta={participants}
-                  onChange={(next) =>
-                    setValue("customShares", next, { shouldDirty: true })
-                  }
-                />
-                <div
-                  className={cn(
-                    "flex items-center justify-between border-t border-border pt-2 text-xs",
-                    customSplitValid ? "text-muted-foreground" : "text-destructive"
-                  )}
-                >
-                  <span>Total distribuído</span>
-                  <span className="tabular-nums">
-                    {customSharesSum.toLocaleString("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    })}{" "}
-                    /{" "}
-                    {totalAmount.toLocaleString("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    })}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {!compact && (
-        <>
-          <Separator />
-          <div className="space-y-1.5">
-            <Label>Comprovante</Label>
-            <ReceiptUpload
-              value={receiptFile}
-              onChange={setReceiptFile}
-              existingUrl={existingReceiptUrl}
-            />
-          </div>
-        </>
-      )}
-
-      {submitError && (
-        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          {submitError}
-        </p>
-      )}
-
-      <div className="flex items-center justify-end gap-2 pt-2">
-        {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-            Cancelar
+        <div className="flex items-center gap-2 md:justify-end">
+          {footerStart}
+          {onCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="max-md:h-11 max-md:flex-1"
+              onClick={onCancel}
+              disabled={isSubmitting}
+            >
+              Cancelar
+            </Button>
+          )}
+          <Button type="submit" className="max-md:h-11 max-md:flex-[2]" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            {submitLabel}
           </Button>
-        )}
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-          {submitLabel}
-        </Button>
+        </div>
       </div>
     </form>
   )

@@ -27,6 +27,7 @@ import { CategoryCombobox } from "@/components/v2/transactions/category-combobox
 import { useParticipants } from "@/hooks/use-participants"
 import { useCategories } from "@/hooks/use-categories"
 import { getSupabaseClient } from "@/lib/supabase"
+import { shrinkImage } from "@/lib/image"
 import { uploadReceipt } from "@/lib/storage"
 import type { TablesInsert, Tables } from "@/lib/database.types"
 
@@ -131,7 +132,7 @@ export function ReceiptAnalyzeSheet({
     setError(null)
     try {
       const fd = new FormData()
-      fd.append("image", file)
+      fd.append("image", await shrinkImage(file))
       const res = await fetch("/api/analyze-image", { method: "POST", body: fd })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -232,16 +233,15 @@ export function ReceiptAnalyzeSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-0 p-0">
-        <DialogHeader className="px-6 pt-6">
+      <DialogContent className="flex flex-col gap-0 overflow-hidden max-md:overflow-hidden max-md:p-0 md:max-h-[90vh] md:max-w-2xl md:p-0">
+        <DialogHeader className="px-4 pt-4 md:px-6 md:pt-6">
           <DialogTitle>Analisar recibo</DialogTitle>
           <DialogDescription>
-            Faça upload de uma imagem (ou cole com Ctrl+V). A IA extrai as
-            transações e você confirma antes de salvar.
+            A IA extrai as transações da imagem e você confirma antes de salvar.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6">
           {!preview ? (
             <UploadStep onFile={loadFile} />
           ) : (
@@ -292,7 +292,7 @@ export function ReceiptAnalyzeSheet({
                       <li
                         key={i}
                         className={cn(
-                          "rounded-lg border border-border bg-background/40 p-4"
+                          "rounded-lg border border-border bg-background/40 p-3 md:p-4"
                         )}
                       >
                         <div className="mb-3 flex items-center justify-between">
@@ -309,8 +309,8 @@ export function ReceiptAnalyzeSheet({
                             <Trash2 className="size-4" />
                           </Button>
                         </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                          <div className="space-y-1.5 md:col-span-2">
+                        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+                          <div className="col-span-2 space-y-1.5">
                             <Label htmlFor={`d-${i}`}>Descrição</Label>
                             <Input
                               id={`d-${i}`}
@@ -325,6 +325,7 @@ export function ReceiptAnalyzeSheet({
                             <Input
                               id={`a-${i}`}
                               type="number"
+                              inputMode="decimal"
                               step="0.01"
                               value={t.amount}
                               onChange={(e) =>
@@ -366,7 +367,7 @@ export function ReceiptAnalyzeSheet({
                             ) : (
                               <div
                                 id={`p-${i}`}
-                                className="flex h-9 items-center gap-2 rounded-md border border-input bg-muted/30 px-3 text-sm"
+                                className="flex h-9 items-center gap-2 max-md:h-11 rounded-md border border-input bg-muted/30 px-3 text-sm"
                               >
                                 <Lock className="size-3.5 shrink-0 text-muted-foreground" />
                                 <span className="truncate">{t.paid_by || currentUser}</span>
@@ -399,7 +400,7 @@ export function ReceiptAnalyzeSheet({
         </div>
 
         {extracted.length > 0 && (
-          <div className="flex items-center justify-end gap-2 border-t border-border p-4">
+          <div className="flex items-center gap-2 border-t border-border p-4 pb-[calc(1rem+var(--safe-b))] max-md:[&>button]:h-11 max-md:[&>button]:flex-1 md:justify-end">
             <Button
               type="button"
               variant="ghost"
@@ -410,7 +411,7 @@ export function ReceiptAnalyzeSheet({
             </Button>
             <Button onClick={handleSave} disabled={savePending}>
               {savePending ? <Loader2 className="size-4 animate-spin" /> : <Save />}
-              Salvar transações
+              Salvar
             </Button>
           </div>
         )}
@@ -448,8 +449,10 @@ function UploadStep({ onFile }: { onFile: (file: File) => void }) {
         <ImageIcon className="size-5" />
       </div>
       <div className="text-center">
-        <p className="font-medium">Arraste ou clique para selecionar uma imagem</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="font-medium"><span className="md:hidden">Toque para fotografar ou escolher uma imagem</span>
+          <span className="max-md:hidden">Arraste ou clique para selecionar uma imagem</span>
+        </p>
+        <p className="text-xs text-muted-foreground max-md:hidden">
           Você também pode colar com <kbd className="rounded bg-muted px-1 text-[10px]">Ctrl+V</kbd>
         </p>
       </div>

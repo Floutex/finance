@@ -6,6 +6,7 @@ import { ptBR } from "date-fns/locale"
 import { CalendarDays, X } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
+import { useIsDesktop } from "@/hooks/use-media-query"
 import { cn } from "@/components/v2/primitives/utils"
 import { Calendar } from "@/components/v2/primitives/calendar"
 import {
@@ -34,7 +35,7 @@ export function toISODate(date: Date): string {
 }
 
 const triggerBase =
-  "flex h-9 w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-sm ring-offset-background transition-colors hover:bg-accent/40 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+  "flex h-9 w-full items-center max-md:h-11 gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-left text-sm shadow-sm ring-offset-background transition-colors hover:bg-accent/40 focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
 
 function formatLabel(date: Date) {
   return format(date, "dd/MM/yyyy", { locale: ptBR })
@@ -141,10 +142,11 @@ export function DateRangePicker({
   disabled,
   className,
   align = "end",
-  numberOfMonths = 2,
+  numberOfMonths,
   "aria-label": ariaLabel,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false)
+  const isDesktop = useIsDesktop()
   const from = parseISODate(start)
   const to = parseISODate(end)
   const range: DateRange | undefined = from || to ? { from, to } : undefined
@@ -190,7 +192,7 @@ export function DateRangePicker({
           mode="range"
           selected={range}
           defaultMonth={from ?? to}
-          numberOfMonths={numberOfMonths}
+          numberOfMonths={numberOfMonths ?? (isDesktop ? 2 : 1)}
           onSelect={(next) =>
             onChange({
               start: next?.from ? toISODate(next.from) : "",

@@ -32,7 +32,7 @@ export function BulkActionsBar({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4 [padding-bottom:env(safe-area-inset-bottom)] md:bottom-6",
+        "pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav)+var(--safe-b)+0.75rem)] z-40 flex justify-center px-4 md:bottom-6",
         className
       )}
     >
@@ -40,17 +40,20 @@ export function BulkActionsBar({
         <span className="flex items-center gap-2 pl-1 pr-2">
           <CheckSquare className="size-4 text-primary" />
           <span className="tabular-nums">
-            {count} {count === 1 ? "selecionada" : "selecionadas"}
+            {count}{" "}
+            <span className="max-md:sr-only">
+              {count === 1 ? "selecionada" : "selecionadas"}
+            </span>
           </span>
         </span>
         <Separator orientation="vertical" className="h-6" />
         <Button variant="ghost" size="sm" onClick={onQuickEdit}>
           <Pencil />
-          Edição rápida
+          <span className="max-md:sr-only">Edição rápida</span>
         </Button>
         <Button variant="ghost" size="sm" onClick={onAdvancedEdit}>
           <SlidersHorizontal />
-          Avançada
+          <span className="max-md:sr-only">Avançada</span>
         </Button>
         <Button
           variant="ghost"
@@ -59,7 +62,7 @@ export function BulkActionsBar({
           className="text-destructive hover:text-destructive"
         >
           <Trash2 />
-          Excluir
+          <span className="max-md:sr-only">Excluir</span>
         </Button>
         <Separator orientation="vertical" className="h-6" />
         <Button variant="ghost" size="icon" onClick={onClear} aria-label="Limpar seleção">

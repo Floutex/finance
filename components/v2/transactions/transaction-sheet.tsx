@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Trash2 } from "lucide-react"
 
 import {
   Dialog,
@@ -9,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/v2/primitives/dialog"
+import { Button } from "@/components/v2/primitives/button"
+import { isTouchDevice } from "@/hooks/use-media-query"
 import {
   TransactionForm,
   blankFormValues,
@@ -35,6 +38,8 @@ type TransactionSheetProps = {
   canEditPayer?: boolean
   /** Whether the user may create new categories ad-hoc in the combobox. */
   allowCreateCategory?: boolean
+  /** Só na edição, e só para quem pode excluir esta transação. */
+  onDelete?: () => void
 }
 
 export function TransactionSheet({
@@ -47,6 +52,7 @@ export function TransactionSheet({
   payerOptions,
   canEditPayer = true,
   allowCreateCategory = true,
+  onDelete,
 }: TransactionSheetProps) {
   const initial = React.useMemo<TransactionFormValues>(() => {
     if (mode === "create") {
@@ -78,18 +84,23 @@ export function TransactionSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] w-full max-w-xl flex-col gap-0 p-0">
-        <DialogHeader className="px-6 pt-6">
+      <DialogContent
+        className="flex flex-col gap-0 overflow-hidden max-md:overflow-hidden max-md:p-0 md:max-h-[90vh] md:max-w-xl md:p-0"
+        onOpenAutoFocus={(e) => {
+          // Ao editar, abrir o teclado de cara esconderia metade dos campos.
+          if (isEdit && isTouchDevice()) e.preventDefault()
+        }}
+      >
+        <DialogHeader className="px-4 pb-1 pt-4 md:px-6 md:pt-6">
           <DialogTitle>
             {isEdit ? "Editar transação" : "Nova transação"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-md:sr-only">
             {isEdit
               ? "Ajuste os dados da transação. Sua alteração fica registrada no audit log."
               : "Registre uma despesa compartilhada. Valores aceitam vírgula ou ponto."}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex-1 overflow-y-auto px-6 pb-6 pt-4">
           <TransactionForm
             key={isEdit ? mode.transaction.id : "create"}
             defaultValues={initial}
@@ -103,9 +114,22 @@ export function TransactionSheet({
               await onSubmit(values)
               onOpenChange(false)
             }}
-            submitLabel={isEdit ? "Salvar alterações" : "Adicionar transação"}
+            submitLabel={isEdit ? "Salvar" : "Adicionar"}
+            footerStart={
+              isEdit && onDelete ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-destructive max-md:size-11 md:mr-auto"
+                  aria-label="Excluir transação"
+                  onClick={onDelete}
+                >
+                  <Trash2 />
+                </Button>
+              ) : undefined
+            }
           />
-        </div>
       </DialogContent>
     </Dialog>
   )

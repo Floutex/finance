@@ -219,13 +219,13 @@ export function ParticipantsManager() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:gap-8 md:px-8 md:py-8">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 md:gap-8 md:px-8 md:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground max-md:hidden">
             Admin
           </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
+          <h1 className="font-display text-xl font-semibold md:text-3xl tracking-tight">
             Participantes e permissões
           </h1>
         </div>
@@ -667,7 +667,7 @@ function EditParticipantDialog({ item, onClose, onSaved }: EditDialogProps) {
         if (!o && !pending) onClose()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="md:max-h-[90vh] md:overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar participante e permissões</DialogTitle>
           <DialogDescription>
@@ -713,7 +713,7 @@ function EditParticipantDialog({ item, onClose, onSaved }: EditDialogProps) {
                 type="button"
                 onClick={() => setColor(c)}
                 className={cn(
-                  "size-6 rounded-full border-2 transition-all",
+                  "size-6 rounded-full border-2 max-md:size-9 transition-all",
                   color.toLowerCase() === c.toLowerCase()
                     ? "border-foreground scale-110"
                     : "border-transparent hover:scale-110"
@@ -805,7 +805,7 @@ function EditParticipantDialog({ item, onClose, onSaved }: EditDialogProps) {
             )}
           </div>
         </div>
-        <DialogFooter className="pt-2">
+        <DialogFooter className="pt-2 max-md:sticky max-md:bottom-[calc(-1rem-var(--safe-b))] max-md:-mx-4 max-md:-mb-[calc(1rem+var(--safe-b))] max-md:border-t max-md:border-border max-md:bg-card max-md:px-4 max-md:pb-[calc(1rem+var(--safe-b))] max-md:pt-3">
           <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancelar
           </Button>

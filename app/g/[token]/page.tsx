@@ -39,14 +39,14 @@ export default function LinkEntryPage({
 
   if (!error) {
     return (
-      <div className="grid min-h-screen place-items-center">
+      <div className="grid min-h-dvh place-items-center">
         <Loader2 className="size-6 animate-spin text-muted-foreground" />
       </div>
     )
   }
 
   return (
-    <div className="grid min-h-screen place-items-center p-6">
+    <div className="grid min-h-dvh place-items-center p-6">
       <div className="max-w-sm space-y-4 text-center">
         <p className="font-display text-2xl font-semibold">Não foi possível entrar</p>
         <p className="text-sm text-muted-foreground">{error}</p>

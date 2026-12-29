@@ -43,7 +43,7 @@ function Calendar({
         table: "w-full border-collapse space-y-1",
         head_row: "flex",
         head_cell:
-          "text-muted-foreground rounded-md w-9 font-normal text-[0.7rem] uppercase tracking-wide",
+          "text-muted-foreground rounded-md w-9 max-md:w-10 font-normal text-[0.7rem] uppercase tracking-wide",
         row: "flex w-full mt-1.5",
         cell: cn(
           "relative p-0 text-center text-sm focus-within:relative focus-within:z-20",
@@ -55,7 +55,7 @@ function Calendar({
         ),
         day: cn(
           buttonVariants({ variant: "ghost" }),
-          "size-9 rounded-md p-0 font-normal aria-selected:opacity-100"
+          "size-9 max-md:size-10 rounded-md p-0 font-normal aria-selected:opacity-100"
         ),
         day_range_start:
           "day-range-start rounded-md bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary",

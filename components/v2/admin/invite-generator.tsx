@@ -87,7 +87,7 @@ export function InviteGenerator({ className }: InviteGeneratorProps) {
     <>
       <div
         className={cn(
-          "surface-2 flex flex-col gap-4 rounded-lg p-5",
+          "surface-2 flex flex-col gap-3 rounded-lg p-4 md:gap-4 md:p-5",
           className
         )}
       >
@@ -101,7 +101,7 @@ export function InviteGenerator({ className }: InviteGeneratorProps) {
         ) : (
           <div className="flex items-stretch gap-2">
             <Input value={url} readOnly className="font-mono text-xs" />
-            <Button onClick={handleCopy} disabled={!url} aria-label="Copiar">
+            <Button className="max-md:h-11" onClick={handleCopy} disabled={!url} aria-label="Copiar">
               {copied ? <Check /> : <Copy />}
               {copied ? "Copiado" : "Copiar"}
             </Button>

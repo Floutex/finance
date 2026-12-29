@@ -10,7 +10,7 @@ import { DateRangePicker } from "@/components/v2/primitives/date-picker"
 import { EventCombobox } from "@/components/v2/transactions/category-combobox"
 import { useEvents } from "@/hooks/use-events"
 
-const RANGES = ["1M", "3M", "6M", "1A", "ALL"] as const
+export const RANGES = ["1M", "3M", "6M", "1A", "ALL"] as const
 type Range = (typeof RANGES)[number]
 
 export type TransactionsToolbarValue = {
@@ -38,7 +38,7 @@ type TransactionsToolbarProps = {
   className?: string
 }
 
-const RANGE_LABELS: Record<Range, string> = {
+export const RANGE_LABELS: Record<Range, string> = {
   "1M": "1m",
   "3M": "3m",
   "6M": "6m",

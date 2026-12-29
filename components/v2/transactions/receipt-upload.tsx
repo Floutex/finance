@@ -71,7 +71,8 @@ export function ReceiptUpload({
           <span className="flex-1 truncate">{value.name}</span>
         ) : (
           <span className="flex-1 text-muted-foreground">
-            Anexar imagem ou PDF — clique ou arraste
+            Anexar imagem ou PDF
+            <span className="max-md:hidden"> — clique ou arraste</span>
           </span>
         )}
         {value && (

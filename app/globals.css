@@ -54,6 +54,16 @@
     --sidebar-background: 240 6% 7%;
     --sidebar-foreground: 0 0% 98%;
     --sidebar-border: 240 4% 14%;
+
+    /*
+     * Viewport móvel. `ViewportVars` atualiza --vvh (altura visível), --kb
+     * (altura coberta pelo teclado no iOS) e zera --safe-b com teclado aberto.
+     */
+    --vvh: 100dvh;
+    --kb: 0px;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --bottom-nav: 0px;
   }
 }
 
@@ -61,6 +71,14 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   *,
@@ -94,6 +112,27 @@
     border: 1px solid hsl(var(--border));
     box-shadow: 0 1px 0 0 hsl(0 0% 100% / 0.03) inset,
       0 8px 24px -12px hsl(0 0% 0% / 0.5);
+  }
+}
+
+/* Altura da barra inferior, só abaixo do `md` do Tailwind. */
+@media (max-width: 767px) {
+  :root {
+    --bottom-nav: 3.5rem;
+  }
+}
+
+/* O Safari do iOS dá zoom na página ao focar campo com fonte menor que 16px. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Com o teclado aberto a barra inferior só ocuparia espaço. */
+  :root:has(input:not([type="file"]):focus, textarea:focus) .bottom-nav {
+    display: none;
   }
 }
 

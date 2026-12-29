@@ -72,8 +72,8 @@ export default function InviteRegisterPage({
 
   if (personalToken) {
     return (
-      <div className="grid min-h-screen place-items-center px-6">
-        <div className="surface-2 flex w-full max-w-lg flex-col gap-6 rounded-xl p-8">
+      <div className="grid min-h-dvh place-items-center px-4">
+        <div className="surface-2 flex w-full max-w-lg flex-col gap-6 rounded-xl p-5 md:p-8">
           <div className="space-y-3 text-center">
             <div
               className="mx-auto flex size-16 items-center justify-center rounded-full text-2xl font-bold"
@@ -94,7 +94,7 @@ export default function InviteRegisterPage({
             <Label>Seu link pessoal</Label>
             <div className="flex items-stretch gap-2">
               <Input value={personalUrl} readOnly className="font-mono text-xs" />
-              <Button onClick={copy} aria-label="Copiar">
+              <Button className="max-md:h-11" onClick={copy} aria-label="Copiar">
                 {copied ? <Check /> : <Copy />}
               </Button>
             </div>
@@ -113,10 +113,10 @@ export default function InviteRegisterPage({
   }
 
   return (
-    <div className="grid min-h-screen place-items-center px-6">
+    <div className="grid min-h-dvh place-items-center px-4">
       <form
         onSubmit={submit}
-        className="surface-2 flex w-full max-w-md flex-col gap-5 rounded-xl p-8"
+        className="surface-2 flex w-full max-w-md flex-col gap-5 rounded-xl p-5 md:p-8"
       >
         <div className="space-y-1 text-center">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
