@@ -12,7 +12,25 @@ type LabelConfig = {
   inUseError: (count: number) => string
 }
 
-type LabelRow = { id: string; name: string; participants?: string[] }
+type LabelRow = {
+  id: string
+  name: string
+  participants?: string[]
+  active_since?: string | null
+  closed_at?: string | null
+}
+
+/** Mudanças de estado de evento. Encerrar também desativa. */
+const eventState = (action: string) => {
+  const now = new Date().toISOString()
+  switch (action) {
+    case "activate": return { active_since: now, closed_at: null }
+    case "deactivate": return { active_since: null }
+    case "close": return { active_since: null, closed_at: now }
+    case "reopen": return { closed_at: null }
+    default: return null
+  }
+}
 
 export function labelAdminHandlers({ table, column, inUseError }: LabelConfig) {
   const hasParticipants = table === "events"
@@ -43,11 +61,13 @@ export function labelAdminHandlers({ table, column, inUseError }: LabelConfig) {
       inTable: true,
       usage: usage.get(c.name) ?? 0,
       participants: c.participants ?? [],
+      active: Boolean(c.active_since && !c.closed_at),
+      closed: Boolean(c.closed_at),
     }))
 
     for (const [name, count] of Array.from(usage.entries())) {
       if (!tableNames.has(name)) {
-        items.push({ id: null, name, inTable: false, usage: count, participants: [] })
+        items.push({ id: null, name, inTable: false, usage: count, participants: [], active: false, closed: false })
       }
     }
 
@@ -57,10 +77,11 @@ export function labelAdminHandlers({ table, column, inUseError }: LabelConfig) {
 
   // POST { action: "rename"|"merge"|"delete", from: string, to?: string, actor: string }
   // POST { action: "participants", from: string, participants: string[] } (só eventos)
+  // POST { action: "activate"|"deactivate"|"close"|"reopen", from: string } (só eventos)
   async function POST(req: NextRequest) {
     const body = await req.json()
     const { action, from, to, actor, participants } = body as {
-      action: "rename" | "merge" | "delete" | "participants"
+      action: string
       from: string; to?: string; actor?: string; participants?: unknown
     }
     if (!action || !from) {
@@ -82,24 +103,42 @@ export function labelAdminHandlers({ table, column, inUseError }: LabelConfig) {
       return NextResponse.json({ ok: true })
     }
 
+    const state = hasParticipants ? eventState(action) : null
+    if (state) {
+      if (action === "activate") {
+        const { data: row, error } = await supabase
+          .from(table)
+          .select("participants")
+          .eq("name", fromTrim)
+          .maybeSingle()
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+        if (!row?.participants?.length) {
+          return NextResponse.json(
+            { error: "Escolha os participantes do evento antes de ativar." },
+            { status: 409 }
+          )
+        }
+      }
+      const { error } = await supabase
+        .from(table)
+        .upsert({ name: fromTrim, ...state }, { onConflict: "name" })
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ ok: true })
+    }
+
     if (action === "rename" || action === "merge") {
       if (!toTrim) return NextResponse.json({ error: "to obrigatório" }, { status: 400 })
       if (fromTrim === toTrim) {
         return NextResponse.json({ error: "Nome de origem e destino são iguais" }, { status: 400 })
       }
 
-      // O destino herda os participantes da origem, somados aos que já tinha.
-      const target: { name: string; participants?: string[] } = { name: toTrim }
-      if (hasParticipants) {
-        const { data: rows, error: rowsError } = await supabase
-          .from(table)
-          .select("participants")
-          .in("name", [fromTrim, toTrim])
-        if (rowsError) return NextResponse.json({ error: rowsError.message }, { status: 500 })
-        target.participants = Array.from(
-          new Set((rows as { participants: string[] }[]).flatMap((r) => r.participants))
-        )
-      }
+      const { data: rows, error: rowsError } = await supabase
+        .from(table)
+        .select("*")
+        .in("name", [fromTrim, toTrim])
+      if (rowsError) return NextResponse.json({ error: rowsError.message }, { status: 500 })
+      const source = (rows as LabelRow[]).find((r) => r.name === fromTrim)
+      const target = (rows as LabelRow[]).find((r) => r.name === toTrim)
 
       const { error: updateError } = await supabase
         .from("shared_transactions")
@@ -111,9 +150,25 @@ export function labelAdminHandlers({ table, column, inUseError }: LabelConfig) {
         .eq(column, fromTrim)
       if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
 
+      // Destino novo: a própria linha muda de nome e mantém os demais campos.
+      if (source && !target) {
+        const { error } = await supabase
+          .from(table)
+          .update({ name: toTrim })
+          .eq("name", fromTrim)
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+        return NextResponse.json({ ok: true })
+      }
+
+      const merged: { name: string; participants?: string[] } = { name: toTrim }
+      if (hasParticipants) {
+        merged.participants = Array.from(
+          new Set([...(target?.participants ?? []), ...(source?.participants ?? [])])
+        )
+      }
       const { error: upsertError } = await supabase
         .from(table)
-        .upsert(target, { onConflict: "name" })
+        .upsert(merged, { onConflict: "name" })
       if (upsertError) return NextResponse.json({ error: upsertError.message }, { status: 500 })
 
       await supabase.from(table).delete().eq("name", fromTrim)

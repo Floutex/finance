@@ -34,18 +34,24 @@ export type Database = {
       }
       events: {
         Row: {
+          active_since: string | null
+          closed_at: string | null
           created_at: string
           id: string
           name: string
           participants: string[]
         }
         Insert: {
+          active_since?: string | null
+          closed_at?: string | null
           created_at?: string
           id?: string
           name: string
           participants?: string[]
         }
         Update: {
+          active_since?: string | null
+          closed_at?: string | null
           created_at?: string
           id?: string
           name?: string

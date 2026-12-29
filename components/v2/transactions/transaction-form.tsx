@@ -8,6 +8,7 @@ import { Loader2, Lock, SplitSquareHorizontal } from "lucide-react"
 
 import { cn } from "@/components/v2/primitives/utils"
 import { Button } from "@/components/v2/primitives/button"
+import { Checkbox } from "@/components/v2/primitives/checkbox"
 import { Input } from "@/components/v2/primitives/input"
 import { Label } from "@/components/v2/primitives/label"
 import {
@@ -31,6 +32,7 @@ import { useCategories } from "@/hooks/use-categories"
 import { useEvents } from "@/hooks/use-events"
 import { useParticipants } from "@/hooks/use-participants"
 import { normalizeNumber } from "@/lib/constants"
+import { activeNamesOf, findActiveEvent } from "@/lib/v2/events"
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -75,6 +77,8 @@ export type TransactionFormSubmit = {
   description: string
   category: string | null
   event: string | null
+  /** Participantes com que o evento nasce, se for novo. */
+  event_participants?: string[]
   paid_by: string
   date: string
   amount: number
@@ -133,7 +137,7 @@ type TransactionFormProps = {
   canEditPayer?: boolean
   /** Whether the user may create new categories ad-hoc in the combobox. */
   allowCreateCategory?: boolean
-  /** Escolher um evento troca os participantes pelos do evento. */
+  /** Começa no evento ativo, e escolher um evento troca os participantes. */
   fillFromEvent?: boolean
   className?: string
 }
@@ -154,10 +158,11 @@ export function TransactionForm({
   className,
 }: TransactionFormProps) {
   const { categories } = useCategories()
-  const { events } = useEvents()
+  const { events, openEvents, loading: eventsLoading } = useEvents()
   const { active: participants } = useParticipants()
   const payers = payerOptions ?? participants
   const [receiptFile, setReceiptFile] = React.useState<File | null>(null)
+  const [saveEventPeople, setSaveEventPeople] = React.useState(true)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
 
   const {
@@ -166,6 +171,7 @@ export function TransactionForm({
     handleSubmit,
     watch,
     setValue,
+    getValues,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormValues>({
@@ -180,16 +186,18 @@ export function TransactionForm({
   const formPaidBy = watch("paid_by")
   const formEvent = watch("event")
 
-  /** Participantes do evento que ainda estão ativos. */
-  const eventParticipants = (name: string) => {
-    const names = events.find((e) => e.name === name)?.participants ?? []
-    return participants.map((p) => p.name).filter((n) => names.includes(n))
-  }
-  const fromEvent = fillFromEvent ? eventParticipants(formEvent) : []
+  const fromEvent = fillFromEvent
+    ? activeNamesOf(events.find((e) => e.name === formEvent), participants)
+    : []
   const matchesEvent =
     fromEvent.length > 0 &&
     fromEvent.length === formParticipants.length &&
     fromEvent.every((n) => formParticipants.includes(n))
+  const isNewEvent =
+    !eventsLoading &&
+    formEvent !== "" &&
+    formEvent !== defaultValues.event &&
+    !events.some((e) => e.name === formEvent)
 
   const totalAmount = React.useMemo(
     () => normalizeNumber(formAmount) ?? 0,
@@ -220,21 +228,48 @@ export function TransactionForm({
     if (changed) setValue("customShares", next, { shouldDirty: true })
   }, [formParticipants, totalAmount, formCustomShares, setValue])
 
+  const replaceParticipants = React.useCallback(
+    (next: string[]) => {
+      setValue("participants", next, { shouldValidate: true, shouldDirty: true })
+      // As partes manuais eram de outro grupo: recomeça da divisão igual.
+      if (getValues("customShares")) {
+        const total = normalizeNumber(getValues("amount")) ?? 0
+        setValue(
+          "customShares",
+          total > 0 ? normalizeShares(null, next, total) : null,
+          { shouldDirty: true }
+        )
+      }
+    },
+    [getValues, setValue]
+  )
+
   const handleEventChange = (name: string) => {
     setValue("event", name, { shouldDirty: true })
     if (!fillFromEvent) return
-    const next = eventParticipants(name)
-    if (next.length === 0) return
-    setValue("participants", next, { shouldValidate: true, shouldDirty: true })
-    // As partes manuais eram de outro grupo: recomeça da divisão igual.
-    if (customSplitEnabled) {
-      setValue(
-        "customShares",
-        totalAmount > 0 ? normalizeShares(null, next, totalAmount) : null,
-        { shouldDirty: true }
-      )
-    }
+    const next = activeNamesOf(events.find((e) => e.name === name), participants)
+    if (next.length > 0) replaceParticipants(next)
+    // Tirou o evento: as pessoas que vieram dele saem junto.
+    else if (!name && matchesEvent) replaceParticipants(defaultValues.participants)
   }
+
+  // Transação nova já começa no evento ativo, se nada foi escolhido antes de
+  // os eventos carregarem.
+  const activeEvent =
+    fillFromEvent && !eventsLoading && participants.length > 0
+      ? findActiveEvent(events, currentUser)
+      : null
+  const activeApplied = React.useRef(false)
+  React.useEffect(() => {
+    if (!activeEvent || activeApplied.current) return
+    activeApplied.current = true
+    const untouched =
+      !getValues("event") &&
+      getValues("participants").join() === defaultValues.participants.join()
+    if (!untouched) return
+    setValue("event", activeEvent.name)
+    replaceParticipants(activeNamesOf(activeEvent, participants))
+  }, [activeEvent, participants, defaultValues.participants, getValues, setValue, replaceParticipants])
 
   const handleToggleCustomSplit = () => {
     if (customSplitEnabled) {
@@ -270,6 +305,8 @@ export function TransactionForm({
         description: values.description.trim(),
         category: values.category.trim() || null,
         event: values.event.trim() || null,
+        event_participants:
+          isNewEvent && saveEventPeople ? values.participants : undefined,
         paid_by: values.paid_by.trim(),
         date: values.date,
         amount: normalizeNumber(values.amount)!,
@@ -413,7 +450,7 @@ export function TransactionForm({
                   id="event"
                   value={field.value}
                   onChange={handleEventChange}
-                  events={events}
+                  events={openEvents}
                 />
               )}
             />
@@ -439,6 +476,15 @@ export function TransactionForm({
               })
             }
           />
+          {isNewEvent && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground max-md:min-h-11">
+              <Checkbox
+                checked={saveEventPeople}
+                onCheckedChange={(c) => setSaveEventPeople(c === true)}
+              />
+              Salvar estes participantes no evento novo
+            </label>
+          )}
           {errors.participants && (
             <p className="text-xs text-destructive">
               {errors.participants.message as string}

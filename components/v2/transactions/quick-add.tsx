@@ -10,10 +10,14 @@ import { useQuickAction } from "@/lib/v2/quick-actions"
 import { toISODate } from "@/components/v2/primitives/date-picker"
 import { isTouchDevice } from "@/hooks/use-media-query"
 import { useParticipants } from "@/hooks/use-participants"
+import { useEvents } from "@/hooks/use-events"
+import { ActiveEventChip } from "@/components/v2/transactions/active-event-chip"
+import { activeNamesOf, findActiveEvent } from "@/lib/v2/events"
 
 type CreatePayload = {
   description: string
   category: string | null
+  event?: string | null
   paid_by: string
   date: string
   amount: number
@@ -50,6 +54,9 @@ export function QuickAdd({
   const [query, setQuery] = React.useState("")
   const [pending, setPending] = React.useState(false)
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null)
+  const [skipEvent, setSkipEvent] = React.useState(false)
+  const { events } = useEvents(open)
+  const activeEvent = skipEvent ? null : findActiveEvent(events, currentUser)
   const inputRef = React.useRef<HTMLTextAreaElement>(null)
 
   useQuickAction("quick", () => setOpen(true))
@@ -70,6 +77,7 @@ export function QuickAdd({
       setQuery("")
       setErrorMsg(null)
       setPending(false)
+      setSkipEvent(false)
     } else {
       const t = setTimeout(() => inputRef.current?.focus(), 0)
       return () => clearTimeout(t)
@@ -90,7 +98,9 @@ export function QuickAdd({
           currentUser,
           members: payerNames ?? active.map((p) => p.name),
           participants: active.map((p) => p.name),
-          defaultParticipants,
+          defaultParticipants: activeEvent
+            ? activeNamesOf(activeEvent, active)
+            : defaultParticipants,
           today: toISODate(new Date()),
         }),
       })
@@ -116,6 +126,7 @@ export function QuickAdd({
         data.transactions.map((t) => ({
           description: t.description,
           category: t.category,
+          event: activeEvent?.name ?? null,
           paid_by: t.paid_by,
           date: t.date,
           amount: t.amount,
@@ -167,6 +178,12 @@ export function QuickAdd({
 
           {/* Status area */}
           <div className="flex flex-col gap-3 p-4 pb-[calc(1rem+var(--safe-b))] md:pb-4">
+            {activeEvent && !pending && (
+              <ActiveEventChip
+                name={activeEvent.name}
+                onRemove={() => setSkipEvent(true)}
+              />
+            )}
             {pending ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />

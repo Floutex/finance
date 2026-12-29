@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, GitMerge, Loader2, Pencil, Plus, Search, Trash2, Users } from "lucide-react"
+import { Check, GitMerge, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/v2/primitives/button"
@@ -29,6 +29,8 @@ import {
 } from "@/components/v2/primitives/alert-dialog"
 import { buttonVariants } from "@/components/v2/primitives/button"
 import { cn } from "@/components/v2/primitives/utils"
+import { EventRowMenu } from "@/components/v2/admin/event-row-menu"
+import { EventSummaryDialog } from "@/components/v2/admin/event-summary-dialog"
 import { ParticipantPicker } from "@/components/v2/finance/participant-picker"
 import { ParticipantStack } from "@/components/v2/finance/participant-stack"
 import { useParticipants } from "@/hooks/use-participants"
@@ -41,6 +43,8 @@ type Item = {
   inTable: boolean
   usage: number
   participants: string[]
+  active: boolean
+  closed: boolean
 }
 
 type Action = { kind: "rename" | "merge"; from: string; to: string }
@@ -99,6 +103,13 @@ const KINDS = {
 const PEOPLE_HINT =
   "Já vêm selecionados ao escolher este evento em uma transação nova."
 
+const STATE_TOASTS = {
+  activate: "Evento ativo: as transações novas dos participantes já vêm com ele.",
+  deactivate: "Evento desativado.",
+  close: "Evento encerrado.",
+  reopen: "Evento reaberto.",
+}
+
 type Props = { actor: string; kind: keyof typeof KINDS }
 
 export function LabelManager({ actor, kind }: Props) {
@@ -116,6 +127,8 @@ export function LabelManager({ actor, kind }: Props) {
   const [addParticipants, setAddParticipants] = React.useState<string[]>([])
   const [people, setPeople] = React.useState<{ name: string; selected: string[] } | null>(null)
   const [peoplePending, setPeoplePending] = React.useState(false)
+  const [summaryName, setSummaryName] = React.useState<string | null>(null)
+  const [statePending, setStatePending] = React.useState(false)
   const { all: allParticipants, active: activeParticipants } = useParticipants()
 
   const load = React.useCallback(async () => {
@@ -136,23 +149,39 @@ export function LabelManager({ actor, kind }: Props) {
     load()
   }, [load])
 
-  const filtered = items.filter((c) =>
-    c.name.toLowerCase().includes(filter.toLowerCase())
-  )
+  // Encerrados vão para o fim; o resto segue a ordem alfabética da API.
+  const filtered = items
+    .filter((c) => c.name.toLowerCase().includes(filter.toLowerCase()))
+    .sort((a, b) => Number(a.closed) - Number(b.closed))
+  const summaryItem = items.find((c) => c.name === summaryName)
 
-  const callApi = async (
-    action: "rename" | "merge" | "delete",
-    from: string,
+  const callApi = async (body: {
+    action: string
+    from: string
     to?: string
-  ) => {
+    participants?: string[]
+  }) => {
     const res = await fetch(copy.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, from, to, actor }),
+      body: JSON.stringify({ ...body, actor }),
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error ?? "Falha")
     return json
+  }
+
+  const changeState = async (name: string, next: keyof typeof STATE_TOASTS) => {
+    setStatePending(true)
+    try {
+      await callApi({ action: next, from: name })
+      toast.success(STATE_TOASTS[next])
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao atualizar.")
+    } finally {
+      setStatePending(false)
+    }
   }
 
   const handleConfirmAction = async () => {
@@ -161,7 +190,7 @@ export function LabelManager({ actor, kind }: Props) {
     if (!to || to === action.from) return
     setActionPending(true)
     try {
-      await callApi(action.kind, action.from, to)
+      await callApi({ action: action.kind, from: action.from, to })
       toast.success(
         action.kind === "rename" ? copy.renamed : copy.merged
       )
@@ -179,7 +208,7 @@ export function LabelManager({ actor, kind }: Props) {
     if (!deleteTarget) return
     setDeletePending(true)
     try {
-      await callApi("delete", deleteTarget.name)
+      await callApi({ action: "delete", from: deleteTarget.name })
       toast.success(copy.deleted)
       await load()
       setDeleteTarget(null)
@@ -194,17 +223,11 @@ export function LabelManager({ actor, kind }: Props) {
     if (!people) return
     setPeoplePending(true)
     try {
-      const res = await fetch(copy.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "participants",
-          from: people.name,
-          participants: people.selected,
-        }),
+      await callApi({
+        action: "participants",
+        from: people.name,
+        participants: people.selected,
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? "Falha ao salvar.")
       toast.success("Participantes atualizados.")
       await load()
       setPeople(null)
@@ -289,7 +312,15 @@ export function LabelManager({ actor, kind }: Props) {
             {filtered.map((cat) => (
               <li key={cat.name} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{cat.name}</p>
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{cat.name}</span>
+                    {cat.active && <Badge className="px-1.5 py-0 text-[10px]">Ativo</Badge>}
+                    {cat.closed && (
+                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                        Encerrado
+                      </Badge>
+                    )}
+                  </p>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {cat.usage} {cat.usage === 1 ? "transação" : "transações"}
                     {!cat.inTable && (
@@ -312,57 +343,66 @@ export function LabelManager({ actor, kind }: Props) {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  {copy.hasParticipants && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-8"
-                      aria-label="Participantes"
-                      onClick={() =>
+                  {copy.hasParticipants ? (
+                    <EventRowMenu
+                      active={cat.active}
+                      closed={cat.closed}
+                      canDelete={cat.usage === 0}
+                      onToggleActive={() =>
+                        changeState(cat.name, cat.active ? "deactivate" : "activate")
+                      }
+                      onParticipants={() =>
                         setPeople({ name: cat.name, selected: cat.participants })
                       }
-                    >
-                      <Users className="size-3.5" />
-                    </Button>
+                      onSummary={() => setSummaryName(cat.name)}
+                      onRename={() =>
+                        setAction({ kind: "rename", from: cat.name, to: cat.name })
+                      }
+                      onMerge={() => setAction({ kind: "merge", from: cat.name, to: "" })}
+                      onDelete={() => setDeleteTarget(cat)}
+                    />
+                  ) : (
+                    <>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label="Renomear"
+                        onClick={() =>
+                          setAction({ kind: "rename", from: cat.name, to: cat.name })
+                        }
+                      >
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label="Mesclar"
+                        onClick={() => setAction({ kind: "merge", from: cat.name, to: "" })}
+                      >
+                        <GitMerge className="size-3.5" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className={cn(
+                          "size-8 text-muted-foreground hover:text-destructive",
+                          cat.usage > 0 && "opacity-40"
+                        )}
+                        aria-label="Excluir"
+                        title={
+                          cat.usage > 0
+                            ? "Em uso: renomeie ou mescle antes de excluir."
+                            : undefined
+                        }
+                        disabled={cat.usage > 0}
+                        onClick={() => setDeleteTarget(cat)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </>
                   )}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Renomear"
-                    onClick={() =>
-                      setAction({ kind: "rename", from: cat.name, to: cat.name })
-                    }
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Mesclar"
-                    onClick={() => setAction({ kind: "merge", from: cat.name, to: "" })}
-                  >
-                    <GitMerge className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={cn(
-                      "size-8 text-muted-foreground hover:text-destructive",
-                      cat.usage > 0 && "opacity-40"
-                    )}
-                    aria-label="Excluir"
-                    title={
-                      cat.usage > 0
-                        ? "Em uso: renomeie ou mescle antes de excluir."
-                        : undefined
-                    }
-                    disabled={cat.usage > 0}
-                    onClick={() => setDeleteTarget(cat)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
                 </div>
               </li>
             ))}
@@ -519,6 +559,18 @@ export function LabelManager({ actor, kind }: Props) {
           )}
         </DialogContent>
       </Dialog>
+
+      {summaryItem && (
+        <EventSummaryDialog
+          name={summaryItem.name}
+          closed={summaryItem.closed}
+          pending={statePending}
+          onClose={() => setSummaryName(null)}
+          onToggleClosed={() =>
+            changeState(summaryItem.name, summaryItem.closed ? "reopen" : "close")
+          }
+        />
+      )}
 
       <Dialog
         open={addOpen}
