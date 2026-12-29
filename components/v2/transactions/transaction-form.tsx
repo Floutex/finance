@@ -19,7 +19,7 @@ import {
 } from "@/components/v2/primitives/select"
 import { Separator } from "@/components/v2/primitives/separator"
 import { DatePicker, toISODate } from "@/components/v2/primitives/date-picker"
-import { ParticipantBadge } from "@/components/v2/finance/participant-badge"
+import { ParticipantPicker } from "@/components/v2/finance/participant-picker"
 import { ReceiptUpload } from "@/components/v2/transactions/receipt-upload"
 import { CategoryCombobox, EventCombobox } from "@/components/v2/transactions/category-combobox"
 import {
@@ -133,6 +133,8 @@ type TransactionFormProps = {
   canEditPayer?: boolean
   /** Whether the user may create new categories ad-hoc in the combobox. */
   allowCreateCategory?: boolean
+  /** Escolher um evento troca os participantes pelos do evento. */
+  fillFromEvent?: boolean
   className?: string
 }
 
@@ -148,6 +150,7 @@ export function TransactionForm({
   payerOptions,
   canEditPayer = true,
   allowCreateCategory = true,
+  fillFromEvent = false,
   className,
 }: TransactionFormProps) {
   const { categories } = useCategories()
@@ -175,6 +178,18 @@ export function TransactionForm({
   const formAmount = watch("amount")
   const formCustomShares = watch("customShares")
   const formPaidBy = watch("paid_by")
+  const formEvent = watch("event")
+
+  /** Participantes do evento que ainda estão ativos. */
+  const eventParticipants = (name: string) => {
+    const names = events.find((e) => e.name === name)?.participants ?? []
+    return participants.map((p) => p.name).filter((n) => names.includes(n))
+  }
+  const fromEvent = fillFromEvent ? eventParticipants(formEvent) : []
+  const matchesEvent =
+    fromEvent.length > 0 &&
+    fromEvent.length === formParticipants.length &&
+    fromEvent.every((n) => formParticipants.includes(n))
 
   const totalAmount = React.useMemo(
     () => normalizeNumber(formAmount) ?? 0,
@@ -205,18 +220,19 @@ export function TransactionForm({
     if (changed) setValue("customShares", next, { shouldDirty: true })
   }, [formParticipants, totalAmount, formCustomShares, setValue])
 
-  const toggleParticipant = (name: string) => {
-    if (formParticipants.includes(name)) {
+  const handleEventChange = (name: string) => {
+    setValue("event", name, { shouldDirty: true })
+    if (!fillFromEvent) return
+    const next = eventParticipants(name)
+    if (next.length === 0) return
+    setValue("participants", next, { shouldValidate: true, shouldDirty: true })
+    // As partes manuais eram de outro grupo: recomeça da divisão igual.
+    if (customSplitEnabled) {
       setValue(
-        "participants",
-        formParticipants.filter((p) => p !== name),
-        { shouldValidate: true, shouldDirty: true }
+        "customShares",
+        totalAmount > 0 ? normalizeShares(null, next, totalAmount) : null,
+        { shouldDirty: true }
       )
-    } else {
-      setValue("participants", [...formParticipants, name], {
-        shouldValidate: true,
-        shouldDirty: true,
-      })
     }
   }
 
@@ -396,7 +412,7 @@ export function TransactionForm({
                 <EventCombobox
                   id="event"
                   value={field.value}
-                  onChange={field.onChange}
+                  onChange={handleEventChange}
                   events={events}
                 />
               )}
@@ -405,31 +421,24 @@ export function TransactionForm({
         </div>
 
         <div className="space-y-2">
-          <Label>Participantes</Label>
-          <div className="flex flex-wrap gap-2">
-            {participants.map((p) => {
-              const selected = formParticipants.includes(p.name)
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => toggleParticipant(p.name)}
-                  aria-pressed={selected}
-                  className={cn(
-                    "transition-opacity",
-                    !selected && "opacity-40 hover:opacity-70"
-                  )}
-                >
-                  <ParticipantBadge
-                    name={p.name}
-                    participants={participants}
-                    hex={p.color}
-                    className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
-                  />
-                </button>
-              )
-            })}
+          <div className="flex items-baseline justify-between gap-3">
+            <Label>Participantes</Label>
+            {matchesEvent && (
+              <span className="truncate text-xs text-muted-foreground">
+                Do evento {formEvent}
+              </span>
+            )}
           </div>
+          <ParticipantPicker
+            participants={participants}
+            value={formParticipants}
+            onChange={(next) =>
+              setValue("participants", next, {
+                shouldValidate: true,
+                shouldDirty: true,
+              })
+            }
+          />
           {errors.participants && (
             <p className="text-xs text-destructive">
               {errors.participants.message as string}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { getEvents } from "@/lib/supabase"
 
-type Event = { id: string; name: string }
+type Event = { id: string; name: string; participants: string[] }
 
 export function useEvents() {
   const [events, setEvents] = useState<Event[]>([])
@@ -13,7 +13,7 @@ export function useEvents() {
     let cancelled = false
     getEvents().then(({ data }) => {
       if (cancelled) return
-      if (data) setEvents(data.map((e) => ({ id: e.id, name: e.name })))
+      if (data) setEvents(data.map((e) => ({ id: e.id, name: e.name, participants: e.participants })))
       setLoading(false)
     })
     return () => {

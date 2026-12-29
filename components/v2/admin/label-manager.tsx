@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, GitMerge, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { Check, GitMerge, Loader2, Pencil, Plus, Search, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/v2/primitives/button"
@@ -29,17 +29,27 @@ import {
 } from "@/components/v2/primitives/alert-dialog"
 import { buttonVariants } from "@/components/v2/primitives/button"
 import { cn } from "@/components/v2/primitives/utils"
+import { ParticipantPicker } from "@/components/v2/finance/participant-picker"
+import { ParticipantStack } from "@/components/v2/finance/participant-stack"
+import { useParticipants } from "@/hooks/use-participants"
 import { reloadTransactions } from "@/lib/transactions-cache"
 import { upsertCategory, upsertEvent } from "@/lib/supabase"
 
-type Item = { id: string | null; name: string; inTable: boolean; usage: number }
+type Item = {
+  id: string | null
+  name: string
+  inTable: boolean
+  usage: number
+  participants: string[]
+}
 
 type Action = { kind: "rename" | "merge"; from: string; to: string }
 
 const KINDS = {
   category: {
     endpoint: "/api/admin/categories",
-    create: upsertCategory,
+    create: (name: string) => upsertCategory(name),
+    hasParticipants: false,
     title: "Categorias",
     newLabel: "Nova categoria",
     createLabel: "Criar categoria",
@@ -63,6 +73,7 @@ const KINDS = {
   event: {
     endpoint: "/api/admin/events",
     create: upsertEvent,
+    hasParticipants: true,
     title: "Eventos",
     newLabel: "Novo evento",
     createLabel: "Criar evento",
@@ -85,6 +96,9 @@ const KINDS = {
   },
 }
 
+const PEOPLE_HINT =
+  "Já vêm selecionados ao escolher este evento em uma transação nova."
+
 type Props = { actor: string; kind: keyof typeof KINDS }
 
 export function LabelManager({ actor, kind }: Props) {
@@ -99,6 +113,10 @@ export function LabelManager({ actor, kind }: Props) {
   const [addOpen, setAddOpen] = React.useState(false)
   const [addName, setAddName] = React.useState("")
   const [addPending, setAddPending] = React.useState(false)
+  const [addParticipants, setAddParticipants] = React.useState<string[]>([])
+  const [people, setPeople] = React.useState<{ name: string; selected: string[] } | null>(null)
+  const [peoplePending, setPeoplePending] = React.useState(false)
+  const { all: allParticipants, active: activeParticipants } = useParticipants()
 
   const load = React.useCallback(async () => {
     setLoading(true)
@@ -172,6 +190,37 @@ export function LabelManager({ actor, kind }: Props) {
     }
   }
 
+  const handleSavePeople = async () => {
+    if (!people) return
+    setPeoplePending(true)
+    try {
+      const res = await fetch(copy.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "participants",
+          from: people.name,
+          participants: people.selected,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? "Falha ao salvar.")
+      toast.success("Participantes atualizados.")
+      await load()
+      setPeople(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao salvar.")
+    } finally {
+      setPeoplePending(false)
+    }
+  }
+
+  const closeAdd = () => {
+    setAddOpen(false)
+    setAddName("")
+    setAddParticipants([])
+  }
+
   const handleAdd = async () => {
     const name = addName.trim()
     if (!name) return
@@ -181,12 +230,11 @@ export function LabelManager({ actor, kind }: Props) {
     }
     setAddPending(true)
     try {
-      const { error } = await copy.create(name)
+      const { error } = await copy.create(name, addParticipants)
       if (error) throw new Error(error.message)
       toast.success(copy.created)
       await load()
-      setAddOpen(false)
-      setAddName("")
+      closeAdd()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao criar.")
     } finally {
@@ -242,20 +290,41 @@ export function LabelManager({ actor, kind }: Props) {
               <li key={cat.name} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{cat.name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {cat.usage} {cat.usage === 1 ? "transação" : "transações"}
                     {!cat.inTable && (
                       <Badge
                         variant="outline"
-                        className="ml-2 text-[10px] uppercase tracking-wider"
+                        className="text-[10px] uppercase tracking-wider"
                         title={copy.orphanHint}
                       >
                         {copy.orphan}
                       </Badge>
                     )}
-                  </p>
+                    {cat.participants.length > 0 && (
+                      <ParticipantStack
+                        names={cat.participants}
+                        participants={allParticipants}
+                        max={5}
+                        size="xs"
+                      />
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-1">
+                  {copy.hasParticipants && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8"
+                      aria-label="Participantes"
+                      onClick={() =>
+                        setPeople({ name: cat.name, selected: cat.participants })
+                      }
+                    >
+                      <Users className="size-3.5" />
+                    </Button>
+                  )}
                   <Button
                     size="icon"
                     variant="ghost"
@@ -412,12 +481,49 @@ export function LabelManager({ actor, kind }: Props) {
       </AlertDialog>
 
       <Dialog
+        open={people !== null}
+        onOpenChange={(o) => {
+          if (!o && !peoplePending) setPeople(null)
+        }}
+      >
+        <DialogContent>
+          {people && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Participantes de {people.name}</DialogTitle>
+                <DialogDescription>
+                  {PEOPLE_HINT} As transações já lançadas não mudam.
+                </DialogDescription>
+              </DialogHeader>
+              <ParticipantPicker
+                participants={allParticipants.filter(
+                  (p) => !p.is_archived || people.selected.includes(p.name)
+                )}
+                value={people.selected}
+                onChange={(selected) => setPeople({ ...people, selected })}
+              />
+              <DialogFooter>
+                <Button
+                  variant="ghost"
+                  onClick={() => setPeople(null)}
+                  disabled={peoplePending}
+                >
+                  Cancelar
+                </Button>
+                <Button onClick={handleSavePeople} disabled={peoplePending}>
+                  {peoplePending ? <Loader2 className="size-4 animate-spin" /> : <Check />}
+                  Salvar
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
         open={addOpen}
         onOpenChange={(o) => {
-          if (!o && !addPending) {
-            setAddOpen(false)
-            setAddName("")
-          }
+          if (!o && !addPending) closeAdd()
         }}
       >
         <DialogContent>
@@ -437,10 +543,21 @@ export function LabelManager({ actor, kind }: Props) {
               placeholder={copy.example}
             />
           </div>
+          {copy.hasParticipants && (
+            <div className="space-y-2">
+              <Label>Participantes</Label>
+              <ParticipantPicker
+                participants={activeParticipants}
+                value={addParticipants}
+                onChange={setAddParticipants}
+              />
+              <p className="text-xs text-muted-foreground">{PEOPLE_HINT}</p>
+            </div>
+          )}
           <DialogFooter>
             <Button
               variant="ghost"
-              onClick={() => setAddOpen(false)}
+              onClick={closeAdd}
               disabled={addPending}
             >
               Cancelar

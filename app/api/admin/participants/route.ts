@@ -149,6 +149,15 @@ export async function PATCH(req: NextRequest) {
           await supabase.from("shared_transactions").update({ participants: next }).eq("id", t.id)
         }
       }
+
+      const { data: events } = await supabase
+        .from("events")
+        .select("id,participants")
+        .contains("participants", [oldName])
+      for (const e of events ?? []) {
+        const next = e.participants.map((n) => n === oldName ? newName : n)
+        await supabase.from("events").update({ participants: next }).eq("id", e.id)
+      }
     }
   }
 
